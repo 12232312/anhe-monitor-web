@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>登录 - Binance Monitor</title>
+  <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <link rel="stylesheet" href="style.css?v=2.0">
+  <style>
+    body { min-height: 100vh; }
+    .login-hero { min-height: calc(100vh - 24px); margin-bottom: 0; padding: 24px 0; overflow: visible; }
+    .login-hero .home-hero-bg { left: 50%; right: auto; width: 100vw; transform: translateX(-50%); }
+    #loginCanvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+    .login-grid { display: grid; grid-template-columns: 1fr; gap: 18px; align-items: center; }
+    .login-panel { width: 100%; max-width: 520px; justify-self: center; }
+    .login-panel .card { border-radius: 20px; }
+    .login-panel-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+    .login-kicker { font-size: 0.9rem; color: var(--text-muted); }
+    .login-title { font-size: 1.6rem; font-weight: 800; letter-spacing: -0.02em; }
+    .login-subtitle { color: var(--text-muted); margin-top: 6px; line-height: 1.5; }
+    .login-form { margin-top: 16px; }
+    .login-actions { display: flex; gap: 10px; align-items: center; justify-content: space-between; margin-top: 12px; }
+    .login-actions .btn { flex: 1; }
+    .login-meta { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 14px; }
+    .login-meta-card { border: 1px solid var(--border); background: rgba(255,255,255,0.03); border-radius: 14px; padding: 12px 14px; }
+    .login-meta-title { font-weight: 700; margin-bottom: 4px; }
+    .login-meta-text { color: var(--text-muted); font-size: 0.9rem; line-height: 1.5; }
+    .login-split { height: 1px; background: var(--border); margin: 16px 0; }
+    .login-msg { display:none; }
+    .login-msg.show { display:block; }
+    .login-stack { display: grid; gap: 10px; }
+    .login-row { display: grid; grid-template-columns: 1fr; gap: 10px; }
+    .login-toggle { display: inline-flex; align-items: center; gap: 8px; color: var(--text-muted); font-size: 0.9rem; user-select: none; }
+    .login-toggle input { width: 16px; height: 16px; }
+    @media (min-width: 980px) {
+      .login-grid { grid-template-columns: 1fr 520px; gap: 32px; }
+      .login-panel { justify-self: end; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="home-hero login-hero">
+      <div class="home-hero-bg">
+        <canvas id="loginCanvas" style="width:100%; height:100%; opacity:0.35;"></canvas>
+      </div>
+
+      <div class="login-grid">
+        <div class="home-hero-content">
+          <div class="home-hero-badge">
+            <span class="news-icon">●</span>
+            <span id="heroBadge">安全访问 · 仅授权用户可进入面板</span>
+          </div>
+
+          <h1 class="home-hero-title">Sanhe Monitor<br>Access</h1>
+          <p class="home-hero-subtitle">
+            登录后可访问监控、推荐与设置页面。邮箱注册用于接收更新通知，不等同于创建账号。
+          </p>
+
+          <div class="login-meta">
+            <div class="login-meta-card">
+              <div class="login-meta-title">安全提示</div>
+              <div class="login-meta-text">建议仅在内网使用，并设置强密码与合理的 Cookie 有效期。</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="login-panel">
+          <div class="card">
+            <div class="login-panel-header">
+              <div>
+                <div class="brand">Sanhe Monitor (内测版|Q群：1072405130)</div>
+                <div class="login-kicker">Dashboard Login</div>
+              </div>
+              <div class="tabs" role="tablist" aria-label="登录与邮箱注册">
+                <button id="tabLogin" class="tab active" type="button">登录</button>
+                <button id="tabEmail" class="tab" type="button">邮箱注册</button>
+              </div>
+            </div>
+
+            <div id="panelLogin" class="login-stack">
+              <div>
+                <div class="login-title">请输入账号与密码</div>
+                <div class="login-subtitle">默认账号 `admin`，默认密码 `admin`。</div>
+              </div>
+              <div class="login-form">
+                <div class="form-group">
+                  <label class="form-label" for="username">账号</label>
+                  <input id="username" type="text" class="form-input" autocomplete="username" placeholder="admin" value="admin">
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="password">密码</label>
+                  <input id="password" type="password" class="form-input" autocomplete="current-password" placeholder="admin" value="admin">
+                </div>
+                <div class="login-actions">
+                  <button id="loginBtn" class="btn primary">登录</button>
+                </div>
+                <div id="msg" class="text-xs text-danger mt-2 login-msg"></div>
+              </div>
+            </div>
+
+            <div id="panelEmail" class="login-stack" style="display:none">
+              <div>
+                <div class="login-title">注册邮箱</div>
+                <div class="login-subtitle">用于接收版本更新与关键公告，可随时取消。</div>
+              </div>
+              <div class="login-form">
+                <div class="login-row">
+                  <div class="form-group">
+                    <label class="form-label" for="regEmail">邮箱</label>
+                    <input id="regEmail" type="email" class="form-input" autocomplete="email" placeholder="name@example.com">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="regName">称呼（可选）</label>
+                    <input id="regName" type="text" class="form-input" autocomplete="name" placeholder="你的称呼">
+                  </div>
+                </div>
+                <label class="login-toggle">
+                  <input id="regAgree" type="checkbox" checked>
+                  <span>同意接收项目更新邮件</span>
+                </label>
+                <div class="login-actions">
+                  <button id="regBtn" class="btn primary" type="button">提交注册</button>
+                </div>
+                <div id="regMsg" class="text-xs mt-2 login-msg"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="common.js"></script>
+  <script>
+  (() => {
+    const qs = new URLSearchParams(window.location.search || '');
+    const nextRaw = String(qs.get('next') || '/home.html');
+    const next = (nextRaw === '/' || !nextRaw.startsWith('/')) ? '/home.html' : nextRaw;
+    const tabLogin = document.getElementById('tabLogin');
+    const tabEmail = document.getElementById('tabEmail');
+    const panelLogin = document.getElementById('panelLogin');
+    const panelEmail = document.getElementById('panelEmail');
+
+    const msgEl = document.getElementById('msg');
+    const userEl = document.getElementById('username');
+    const pwEl = document.getElementById('password');
+    const btn = document.getElementById('loginBtn');
+
+    const regEmailEl = document.getElementById('regEmail');
+    const regNameEl = document.getElementById('regName');
+    const regAgreeEl = document.getElementById('regAgree');
+    const regBtnEl = document.getElementById('regBtn');
+    const regMsgEl = document.getElementById('regMsg');
+
+    const setMsg = (el, text, cls) => {
+      if (!el) return;
+      el.textContent = text || '';
+      el.classList.remove('text-danger', 'text-success', 'show');
+      if (cls) el.classList.add(cls);
+      if (text) el.classList.add('show');
+    };
+
+    const showTab = (which) => {
+      const isLogin = which === 'login';
+      if (tabLogin) tabLogin.classList.toggle('active', isLogin);
+      if (tabEmail) tabEmail.classList.toggle('active', !isLogin);
+      if (panelLogin) panelLogin.style.display = isLogin ? '' : 'none';
+      if (panelEmail) panelEmail.style.display = isLogin ? 'none' : '';
+      setMsg(msgEl, '');
+      setMsg(regMsgEl, '');
+      try {
+        if (isLogin && pwEl) pwEl.focus();
+        if (!isLogin && regEmailEl) regEmailEl.focus();
+      } catch (e) {}
+    };
+
+    const login = async () => {
+      if (!btn || !pwEl || !userEl) return;
+      btn.disabled = true;
+      setMsg(msgEl, '');
+      try {
+        const r = await fetch('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: String(userEl.value || ''), password: String(pwEl.value || '') })
+        });
+        const j = await r.json().catch(() => null);
+        if (!r.ok || !(j && j.ok)) {
+          btn.disabled = false;
+          setMsg(msgEl, '账号或密码错误', 'text-danger');
+          return;
+        }
+        if (j.token) localStorage.setItem('bm_token', j.token);
+        if (j.user) localStorage.setItem('bm_user', j.user);
+        window.location.href = next;
+      } catch (e) {
+        btn.disabled = false;
+        setMsg(msgEl, '登录失败', 'text-danger');
+      }
+    };
+
+    const registerEmail = async () => {
+      if (!regBtnEl || !regEmailEl) return;
+      const email = String(regEmailEl.value || '').trim();
+      const name = regNameEl ? String(regNameEl.value || '').trim() : '';
+      const agree = !!(regAgreeEl && regAgreeEl.checked);
+      if (!agree) {
+        setMsg(regMsgEl, '请先勾选同意接收更新邮件', 'text-danger');
+        return;
+      }
+      if (!email) {
+        setMsg(regMsgEl, '请输入邮箱', 'text-danger');
+        return;
+      }
+      regBtnEl.disabled = true;
+      setMsg(regMsgEl, '提交中...');
+      try {
+        const r = await fetch('/api/email/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, name })
+        });
+        const j = await r.json().catch(() => null);
+        if (!r.ok || !(j && j.ok)) {
+          regBtnEl.disabled = false;
+          const errMsg = (j && (j.error || j.message)) ? String(j.error || j.message) : '提交失败';
+          setMsg(regMsgEl, errMsg, 'text-danger');
+          return;
+        }
+        regBtnEl.disabled = false;
+        const existed = !!(j && j.data && j.data.existed);
+        setMsg(regMsgEl, existed ? '该邮箱已注册' : '注册成功', 'text-success');
+      } catch (e) {
+        regBtnEl.disabled = false;
+        setMsg(regMsgEl, '提交失败', 'text-danger');
+      }
+    };
+
+    const seedSeries = () => {
+      const base = 100 + Math.random() * 20;
+      const out = [];
+      for (let i = 0; i < 24; i++) {
+        const prev = out.length ? out[out.length - 1] : base;
+        const nextV = prev + (Math.random() - 0.48) * 6;
+        out.push(nextV);
+      }
+      return out;
+    };
+
+    const drawArea = (values) => {
+      const canvas = document.getElementById('loginCanvas');
+      const container = canvas && canvas.parentElement;
+      if (!canvas || !container) return;
+      const rect = container.getBoundingClientRect();
+      const width = Math.max(1, rect.width);
+      const height = Math.max(1, rect.height);
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+
+      const series = Array.isArray(values) && values.length >= 2 ? values : seedSeries();
+      const min = Math.min.apply(null, series);
+      const max = Math.max.apply(null, series);
+      const pad = (max - min) * 0.15;
+      const lo = min - pad;
+      const hi = max + pad;
+      const toY = (v) => {
+        if (hi === lo) return height * 0.5;
+        const t = (v - lo) / (hi - lo);
+        return height - t * height;
+      };
+      const n = series.length;
+      const stepX = width / (n - 1);
+      const line = new Path2D();
+      const fill = new Path2D();
+      fill.moveTo(0, height);
+      line.moveTo(0, toY(series[0]));
+      for (let i = 0; i < n; i++) {
+        const x = i * stepX;
+        const y = toY(series[i]);
+        fill.lineTo(x, y);
+        if (i > 0) line.lineTo(x, y);
+      }
+      fill.lineTo(width, height);
+      fill.closePath();
+
+      const grd = ctx.createLinearGradient(0, 0, width, height);
+      grd.addColorStop(0, 'rgba(59, 130, 246, 0.28)');
+      grd.addColorStop(1, 'rgba(16, 185, 129, 0.12)');
+      ctx.fillStyle = grd;
+      ctx.fill(fill);
+
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+      ctx.stroke(line);
+    };
+
+    if (tabLogin) tabLogin.addEventListener('click', () => showTab('login'));
+    if (tabEmail) tabEmail.addEventListener('click', () => showTab('email'));
+
+    if (btn) btn.addEventListener('click', login);
+    if (userEl) {
+      userEl.addEventListener('keydown', (e) => {
+        if (e && e.key === 'Enter') login();
+      });
+    }
+    if (pwEl) {
+      pwEl.addEventListener('keydown', (e) => {
+        if (e && e.key === 'Enter') login();
+      });
+    }
+
+    if (regBtnEl) regBtnEl.addEventListener('click', registerEmail);
+    if (regEmailEl) {
+      regEmailEl.addEventListener('keydown', (e) => {
+        if (e && e.key === 'Enter') registerEmail();
+      });
+    }
+
+    try {
+      showTab('login');
+      const series = seedSeries();
+      drawArea(series);
+      window.addEventListener('resize', () => drawArea(series));
+    } catch (e) {}
+  })();
+  </script>
+</body>
+</html>

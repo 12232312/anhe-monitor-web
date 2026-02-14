@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>多周期监控面板 - Binance Monitor</title>
+<link rel="icon" type="image/x-icon" href="favicon.ico">
+<link rel="stylesheet" href="style.css?v=1.1">
+</head>
+<body>
+
+<div class="container">
+  <nav class="navbar">
+    <div class="navbar-left">
+      <div class="brand">Sanhe Monitor (内测版|Q群：1072405130)</div>
+      <div class="status-badge">
+        <span>API: <span id="apiStatus" class="text-success">检测中</span></span>
+        <span style="border-left: 1px solid var(--border); padding-left: 8px;">更新: <span id="updatedTime">-</span></span>
+      </div>
+    </div>
+    <div class="nav-links">
+      <a href="home.html" class="nav-link">首页</a>
+      <a href="index.html" class="nav-link active">监控</a>
+      <a href="recommend.html" class="nav-link">推荐</a>
+      <a href="trinity.html" class="nav-link">三和</a>
+      <a href="tianhe.html" class="nav-link">天和</a>
+      <a href="filter.html" class="nav-link">过滤</a>
+      <a href="history.html" class="nav-link">历史</a>
+      <a href="logs.html" class="nav-link">日志</a>
+      <a href="trades.html" class="nav-link">成交</a>
+      <a href="settings.html" class="nav-link">账户</a>
+    </div>
+  </nav>
+
+  <header class="page-header">
+    <div>
+      <h1>市场概览</h1>
+      <p class="text-muted text-sm">实时监控 5m/15m/1h/4h/1d 周期下的异常波动</p>
+    </div>
+  </header>
+
+  <div class="card">
+    <div class="flex justify-between items-center mb-4">
+      <div id="timeframeTabs" class="tabs mb-0 no-border">
+        <!-- JS Generated Tabs -->
+      </div>
+      
+      <div class="flex gap-4">
+        <input type="text" id="searchInput" placeholder="搜索币种 (如 BTC)" class="search-input">
+        <span id="pairsCount" class="text-xs text-muted flex items-center">加载中...</span>
+        <span class="text-xs text-muted flex items-center">下次刷新: <span id="nextRefresh" class="text-main" style="margin-left:4px;">-</span></span>
+      </div>
+    </div>
+
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th class="w-20 cursor-pointer" onclick="handleSort('symbol')">交易对 ↕</th>
+            <th class="w-20 cursor-pointer" onclick="handleSort('lastPrice')">价格 ↕</th>
+            <th class="w-20 cursor-pointer" onclick="handleSort('quoteVolume')">成交额(24h) ↕</th>
+            <th class="w-20 cursor-pointer" onclick="handleSort('volumeChange')">量比 ↕</th>
+            <th class="w-20 cursor-pointer" onclick="handleSort('priceChange')">涨跌幅 ↕</th>
+            <th class="more-col text-center">⋯</th>
+          </tr>
+        </thead>
+        <tbody id="marketTableBody">
+          <!-- Rows -->
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div id="tooltip" class="tooltip">
+  <div class="header">
+    <strong id="ttSymbol">SYMBOL</strong>
+    <span class="text-muted" id="ttPrice">0.00</span>
+  </div>
+  <canvas id="klineCanvas" width="340" height="180"></canvas>
+  <div class="tooltip-grid">
+    <div>24h高: <span id="ttHigh" class="text-main">-</span></div>
+    <div>24h低: <span id="ttLow" class="text-main">-</span></div>
+    <div>成交额: <span id="ttVol" class="text-main">-</span></div>
+    <div>涨跌: <span id="ttChange" class="text-main">-</span></div>
+  </div>
+</div>
+
+<script src="common.js"></script>
+<script src="dashboard.js"></script>
+</body>
+</html>

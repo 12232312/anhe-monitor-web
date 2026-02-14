@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>系统日志 - Binance Monitor</title>
+<link rel="icon" type="image/x-icon" href="favicon.ico">
+<link rel="stylesheet" href="style.css?v=2.0">
+</head>
+<body>
+
+<div class="container">
+  <nav class="navbar">
+    <div class="navbar-left">
+      <div class="brand">Sanhe Monitor (内测版|Q群：1072405130)</div>
+      <div class="status-badge">
+        <span>API: <span id="apiStatus" class="text-success">检测中</span></span>
+        <span style="border-left: 1px solid var(--border); padding-left: 8px;">更新: <span id="dataUpdateTime">-</span></span>
+      </div>
+    </div>
+    <div class="nav-links">
+      <a href="home.html" class="nav-link">首页</a>
+      <a href="index.html" class="nav-link">监控</a>
+      <a href="recommend.html" class="nav-link">推荐</a>
+      <a href="trinity.html" class="nav-link">三和</a>
+      <a href="tianhe.html" class="nav-link">天和</a>
+      <a href="filter.html" class="nav-link">过滤</a>
+      <a href="history.html" class="nav-link">历史</a>
+      <a href="logs.html" class="nav-link active">日志</a>
+      <a href="trades.html" class="nav-link">成交</a>
+      <a href="settings.html" class="nav-link">账户</a>
+    </div>
+  </nav>
+
+  <div class="tabs">
+    <a href="logs.html" class="tab active">日志</a>
+    <a href="settings.html" class="tab">账户</a>
+  </div>
+
+  <div class="card">
+    <div class="flex justify-between items-center mb-4">
+      <div class="flex items-center gap-4">
+        <h2>运行日志</h2>
+        <div class="flex items-center gap-2 text-xs">
+          <label class="flex items-center gap-1"><input type="checkbox" id="autoscroll" checked> 自动滚动</label>
+        </div>
+      </div>
+      
+      <div class="flex items-center gap-2">
+        <select id="level" class="select-sm">
+          <option value="all">全部</option>
+          <option value="log">信息</option>
+          <option value="error">错误</option>
+        </select>
+        <select id="interval" class="select-sm">
+          <option value="1000">1s</option>
+          <option value="2000" selected>2s</option>
+          <option value="5000">5s</option>
+        </select>
+        <button id="refresh" class="primary btn-sm">刷新</button>
+      </div>
+    </div>
+    
+    <div id="logbox" class="logbox">加载中...</div>
+  </div>
+</div>
+
+<script src="common.js"></script>
+<script>
+let timer = null;
+
+function fmtTs(t) {
+  try { return new Date(t).toLocaleString(); } 
+  catch(e) { return String(t); }
+}
+
+function renderLogs(list) {
+  const box = document.getElementById('logbox');
+  if (!list || list.length === 0) {
+    box.innerHTML = '<div class="text-muted flex justify-center items-center" style="height:100%">暂无日志</div>';
+    return;
+  }
+
+  box.innerHTML = list.map(it => {
+    const levClass = it.level === 'error' ? 'level-error' : 'level-info';
+    return `
+      <div class="log-row">
+        <span class="log-ts">${fmtTs(it.ts)}</span>
+        <span class="log-level ${levClass}">${it.level.toUpperCase()}</span>
+        <span class="log-msg">${it.message.replace(/</g,'&lt;')}</span>
+      </div>
+    `;
+  }).join('');
+
+  if (document.getElementById('autoscroll').checked) {
+    box.scrollTop = box.scrollHeight;
+  }
+}
+
+async function load() {
+  const level = document.getElementById('level').value;
+  // Hardcoded limit for simplicity, or add input if needed
+  const limit = 300; 
+  try {
+    const r = await fetch(`/api/logs?level=${level}&limit=${limit}`);
+    const j = await r.json();
+    renderLogs(j.logs || []);
+  } catch(e) {}
+}
+
+function start() {
+  stop();
+  const iv = parseInt(document.getElementById('interval').value || '2000');
+  timer = setInterval(load, iv);
+}
+
+function stop() {
+  if (timer) { clearInterval(timer); timer = null; }
+}
+
+// Event Listeners
+document.getElementById('level').addEventListener('change', load);
+document.getElementById('interval').addEventListener('change', start);
+document.getElementById('refresh').addEventListener('click', load);
+
+// Init
+load();
+start();
+</script>
+</body>
+</html>

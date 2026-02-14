@@ -1,0 +1,747 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>成交订单监控 - Binance Monitor</title>
+<link rel="icon" type="image/x-icon" href="favicon.ico">
+<link rel="stylesheet" href="style.css?v=2.0">
+</head>
+<body>
+
+<div class="container">
+  <nav class="navbar">
+    <div class="navbar-left">
+      <div class="brand">Sanhe Monitor (内测版|Q群：1072405130)</div>
+      <div class="status-badge">
+        <span>API: <span id="apiStatus" class="text-success">检测中</span></span>
+        <span style="border-left: 1px solid var(--border); padding-left: 8px;">更新: <span id="dataUpdateTime">-</span></span>
+      </div>
+    </div>
+    <div class="nav-links">
+      <a href="home.html" class="nav-link">首页</a>
+      <a href="index.html" class="nav-link">监控</a>
+      <a href="recommend.html" class="nav-link">推荐</a>
+      <a href="trinity.html" class="nav-link">三和</a>
+      <a href="tianhe.html" class="nav-link">天和</a>
+      <a href="filter.html" class="nav-link">过滤</a>
+      <a href="history.html" class="nav-link">历史</a>
+      <a href="logs.html" class="nav-link">日志</a>
+      <a href="trades.html" class="nav-link active">成交</a>
+      <a href="settings.html" class="nav-link">账户</a>
+    </div>
+  </nav>
+
+  <header class="mb-6">
+    <h1>成交订单监控</h1>
+    <p class="text-muted text-sm">按时间范围拉取市场逐笔成交（AggTrades），支持导出与柱状图分析</p>
+  </header>
+
+  <div class="card mb-4">
+    <div class="flex flex-col gap-4">
+      <!-- 第一行：核心查询 -->
+      <div class="flex items-end gap-3 flex-wrap">
+        <div class="flex-col">
+          <label class="text-xs text-muted mb-1 whitespace-nowrap">交易对</label>
+          <div class="flex gap-2">
+            <input id="symbolInput" list="symbolList" type="text" class="search-input font-bold w-36 text-uppercase" placeholder="如 BTCUSDT" />
+            <datalist id="symbolList"></datalist>
+          </div>
+        </div>
+
+        <div class="flex-col">
+          <label class="text-xs text-muted mb-1 whitespace-nowrap">时间预设</label>
+          <div class="flex gap-2">
+            <select id="rangePreset" class="form-input w-32">
+              <option value="5">最近5分钟</option>
+              <option value="15" selected>最近15分钟</option>
+              <option value="60">最近1小时</option>
+              <option value="240">最近4小时</option>
+              <option value="1440">最近24小时</option>
+            </select>
+            <button id="applyRangeBtn" class="btn btn-sm whitespace-nowrap">应用</button>
+          </div>
+        </div>
+
+        <div class="flex-col">
+          <label class="text-xs text-muted mb-1 whitespace-nowrap">自定义范围</label>
+          <div class="flex items-center gap-2">
+            <input id="startTime" type="datetime-local" class="form-input w-auto" />
+            <span class="text-muted">-</span>
+            <input id="endTime" type="datetime-local" class="form-input w-auto" />
+          </div>
+        </div>
+
+        <div class="flex-col">
+          <label class="text-xs text-muted mb-1" style="visibility: hidden;">操作</label>
+          <button id="refreshBtn" class="btn primary btn-sm whitespace-nowrap" style="min-width: 120px;">
+            <span id="refreshIcon" style="margin-right: 6px;">↻</span>
+            <span id="refreshSpinner" class="spinner" style="display:none; margin-right: 6px;"></span>
+            <span id="refreshText">拉取数据</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="h-px bg-border w-full"></div>
+
+      <!-- 第二行：高级设置 -->
+      <div class="flex items-end gap-4 flex-wrap">
+        <div class="flex-col">
+           <label class="text-xs text-muted mb-1 whitespace-nowrap">最小成交额</label>
+           <input id="minQuote" type="number" class="form-input w-24" placeholder="0" min="0" step="1000" value="0" />
+        </div>
+        <div class="flex-col">
+           <label class="text-xs text-muted mb-1 whitespace-nowrap">最大条数</label>
+           <input id="limit" type="number" class="form-input w-24" min="100" max="20000" step="100" value="2000" />
+        </div>
+
+        <div class="w-px h-9 bg-border mx-2 hidden md:block"></div>
+
+        <div class="flex-col">
+           <label class="text-xs text-muted mb-1 whitespace-nowrap">图表指标</label>
+           <select id="metric" class="form-input w-28">
+             <option value="quote" selected>成交额 Quote</option>
+             <option value="qty">成交量 Qty</option>
+             <option value="count">笔数 Count</option>
+           </select>
+        </div>
+        <div class="flex-col">
+           <label class="text-xs text-muted mb-1 whitespace-nowrap">分桶</label>
+           <select id="bucketMs" class="form-input w-20">
+             <option value="1000">1s</option>
+             <option value="5000" selected>5s</option>
+             <option value="10000">10s</option>
+             <option value="30000">30s</option>
+             <option value="60000">1m</option>
+             <option value="300000">5m</option>
+           </select>
+        </div>
+        <div class="flex-col">
+           <label class="text-xs text-muted mb-1 whitespace-nowrap">滑窗</label>
+           <select id="slideWindowMs" class="form-input w-20">
+             <option value="60000">1m</option>
+             <option value="300000" selected>5m</option>
+             <option value="900000">15m</option>
+             <option value="3600000">1h</option>
+           </select>
+        </div>
+        <div class="flex-col">
+           <label class="text-xs text-muted mb-1 whitespace-nowrap">步长</label>
+           <select id="slideStepMs" class="form-input w-20">
+             <option value="5000" selected>5s</option>
+             <option value="10000">10s</option>
+             <option value="30000">30s</option>
+             <option value="60000">1m</option>
+           </select>
+        </div>
+
+        <div class="flex-col">
+           <label class="text-xs text-muted mb-1" style="visibility: hidden;">跟踪</label>
+           <button id="trackBtn" class="btn btn-sm whitespace-nowrap">跟踪模式</button>
+        </div>
+
+        <div class="flex-col ml-auto">
+           <label class="text-xs text-muted mb-1" style="visibility: hidden;">导出</label>
+           <div class="flex items-center gap-3 h-9">
+             <span id="msg" class="text-xs text-muted truncate" style="max-width: 150px;"></span>
+             <button id="exportBtn" class="btn btn-sm whitespace-nowrap">
+               <span style="margin-right: 4px;">⬇</span> 导出CSV
+             </button>
+           </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid" style="grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px;">
+    <div class="card">
+      <div class="flex justify-between items-center mb-3">
+        <h2 style="margin:0;" id="bucketTitle">分桶成交额（Quote）</h2>
+        <div class="text-xs text-muted" id="barsMeta"></div>
+      </div>
+      <canvas id="volumeBars" width="560" height="220" style="width:100%; height:220px; background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius);"></canvas>
+    </div>
+    <div class="card">
+      <div class="flex justify-between items-center mb-3">
+        <h2 style="margin:0;" id="cumTitle">滑动累计成交额（Quote）</h2>
+        <div class="text-xs text-muted" id="cumMeta"></div>
+      </div>
+      <canvas id="cumBars" width="560" height="220" style="width:100%; height:220px; background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius);"></canvas>
+    </div>
+  </div>
+
+  <div class="card mt-4">
+    <div class="flex justify-between items-center mb-3">
+      <h2 style="margin:0;">成交明细</h2>
+      <div class="text-xs text-muted" id="summary"></div>
+    </div>
+    <div id="tableBox" class="table-container" style="max-height:520px;"></div>
+  </div>
+</div>
+
+<script src="common.js"></script>
+<script>
+(() => {
+  const getEl = (id) => document.getElementById(id);
+  const setText = (id, text) => { const el = getEl(id); if (el) el.textContent = text == null ? '' : String(text); };
+
+  const pad2 = (x) => String(x).padStart(2, '0');
+  const toLocalInput = (ts) => {
+    const d = new Date(ts);
+    return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  };
+
+  const fetchJson = async (u, opts, timeoutMs) => {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const t = setTimeout(() => { try { controller && controller.abort(); } catch (e) {} }, Math.max(300, timeoutMs || 8000));
+    try {
+      const r = await fetch(u, Object.assign({ cache: 'no-store' }, opts || {}, controller ? { signal: controller.signal } : {}));
+      const text = await r.text();
+      let json = null;
+      try { json = text ? JSON.parse(text) : null; } catch (e) { json = null; }
+      return { ok: r.ok, status: r.status, json };
+    } finally {
+      clearTimeout(t);
+    }
+  };
+
+  const normalizeSymbol = (raw) => {
+    const s0 = String(raw || '').trim().toUpperCase();
+    if (!s0) return '';
+    if (/USDT$/.test(s0)) return s0;
+    if (/^[A-Z0-9]{2,20}$/.test(s0)) return s0 + 'USDT';
+    return s0;
+  };
+
+  const drawStackedBars = (canvasId, rows, cfg) => {
+    const canvas = getEl(canvasId);
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width;
+    const H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+
+    const list = Array.isArray(rows) ? rows : [];
+    if (!list.length) {
+      ctx.fillStyle = '#666';
+      ctx.font = '12px sans-serif';
+      ctx.fillText('暂无数据', 12, 18);
+      return;
+    }
+
+    const getBuy = (it) => Number(it && it.buy) || 0;
+    const getSell = (it) => Number(it && it.sell) || 0;
+    const totals = list.map(it => Math.max(0, getBuy(it) + getSell(it)));
+    const maxY0 = Math.max(...totals, 1);
+    const maxY = maxY0 * 1.1;
+
+    const left = 42;
+    const right = 8;
+    const top = 10;
+    const bottom = 22;
+    const plotW = Math.max(1, W - left - right);
+    const plotH = Math.max(1, H - top - bottom);
+
+    const barW = Math.max(1, Math.floor(plotW / list.length));
+    const x0 = left;
+
+    const py = (v) => top + (1 - (v / maxY)) * plotH;
+    const y0 = py(0);
+
+    ctx.strokeStyle = '#333';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    [0, 0.25, 0.5, 0.75, 1].forEach((p) => {
+      const y = top + plotH * p;
+      ctx.moveTo(left, y);
+      ctx.lineTo(W - right, y);
+    });
+    ctx.stroke();
+
+    ctx.fillStyle = '#9ca3af';
+    ctx.font = '11px sans-serif';
+    [0, 0.5, 1].forEach((p) => {
+      const v = (1 - p) * maxY;
+      const y = top + plotH * p;
+      ctx.fillText((cfg && cfg.yFmt ? cfg.yFmt(v) : String(Math.round(v))), 6, y + 4);
+    });
+
+    const buyColor = (cfg && cfg.buyColor) || '#10b981';
+    const sellColor = (cfg && cfg.sellColor) || '#ef4444';
+
+    for (let i = 0; i < list.length; i++) {
+      const it = list[i];
+      const buy = Math.max(0, getBuy(it));
+      const sell = Math.max(0, getSell(it));
+      const total = buy + sell;
+      if (total <= 0) continue;
+      const x = x0 + i * barW;
+      const w = Math.max(1, barW - 1);
+
+      const yTotal = py(total);
+      const hTotal = Math.max(1, y0 - yTotal);
+      const ySell = py(sell);
+      const hSell = Math.max(0, y0 - ySell);
+      const hBuy = Math.max(0, hTotal - hSell);
+
+      if (sell > 0) {
+        ctx.fillStyle = sellColor;
+        ctx.fillRect(x, y0 - hSell, w, hSell);
+      }
+      if (buy > 0) {
+        ctx.fillStyle = buyColor;
+        ctx.fillRect(x, y0 - hSell - hBuy, w, hBuy);
+      }
+    }
+
+    const t0 = list[0] && Number(list[0].ts);
+    const t1 = list[list.length - 1] && Number(list[list.length - 1].ts);
+    if (Number.isFinite(t0) && Number.isFinite(t1)) {
+      ctx.fillStyle = '#9ca3af';
+      ctx.font = '11px sans-serif';
+      const d0 = new Date(t0);
+      const d1 = new Date(t1);
+      const label0 = `${pad2(d0.getHours())}:${pad2(d0.getMinutes())}:${pad2(d0.getSeconds())}`;
+      const label1 = `${pad2(d1.getHours())}:${pad2(d1.getMinutes())}:${pad2(d1.getSeconds())}`;
+      ctx.fillText(label0, left, H - 6);
+      ctx.fillText(label1, W - right - ctx.measureText(label1).width, H - 6);
+    }
+  };
+
+  const getMetricValue = (t, metric) => {
+    const m = String(metric || 'quote');
+    if (m === 'count') return 1;
+    if (m === 'qty') return Number(t && t.qty) || 0;
+    return Number(t && t.quote) || 0;
+  };
+
+  const metricLabel = (metric) => {
+    const m = String(metric || 'quote');
+    if (m === 'count') return 'Count';
+    if (m === 'qty') return 'Qty';
+    return 'Quote';
+  };
+
+  const groupByBucket = (trades, startTime, endTime, bucketMs, metric) => {
+    const s = Number(startTime);
+    const e = Number(endTime);
+    const b = Math.max(100, Number(bucketMs) || 5000);
+    const n = Math.max(1, Math.ceil((e - s) / b));
+    const buckets = new Array(n).fill(0).map((_, i) => ({ ts: s + i * b, buy: 0, sell: 0 }));
+    const list = Array.isArray(trades) ? trades : [];
+    for (const t of list) {
+      const ts = Number(t && t.ts);
+      const v = getMetricValue(t, metric);
+      if (!Number.isFinite(ts) || !Number.isFinite(v)) continue;
+      if (ts < s || ts > e) continue;
+      const idx = Math.min(n - 1, Math.max(0, Math.floor((ts - s) / b)));
+      if (t && t.isBuyer) buckets[idx].buy += v;
+      else buckets[idx].sell += v;
+    }
+    return buckets;
+  };
+
+  const slidingCum = (trades, startTime, endTime, windowMs, stepMs, metric) => {
+    const s = Number(startTime);
+    const e = Number(endTime);
+    const win = Math.max(1000, Number(windowMs) || 300000);
+    const step = Math.max(500, Number(stepMs) || 5000);
+    const list = (Array.isArray(trades) ? trades : [])
+      .map(t => ({ ts: Number(t && t.ts), v: getMetricValue(t, metric), isBuyer: !!(t && t.isBuyer) }))
+      .filter(t => Number.isFinite(t.ts) && Number.isFinite(t.v))
+      .sort((a, b) => a.ts - b.ts);
+
+    const out = [];
+    let i0 = 0;
+    let i1 = 0;
+    let sumBuy = 0;
+    let sumSell = 0;
+
+    const add = (t) => { if (t.isBuyer) sumBuy += t.v; else sumSell += t.v; };
+    const remove = (t) => { if (t.isBuyer) sumBuy -= t.v; else sumSell -= t.v; };
+
+    for (let t = s; t <= e; t += step) {
+      const lo = t - win;
+      while (i1 < list.length && list[i1].ts <= t) { add(list[i1]); i1 += 1; }
+      while (i0 < list.length && list[i0].ts <= lo) { remove(list[i0]); i0 += 1; }
+      out.push({ ts: t, buy: Math.max(0, sumBuy), sell: Math.max(0, sumSell) });
+      if (out.length > 2500) break;
+    }
+    return out;
+  };
+
+  const renderTable = (trades) => {
+    const box = getEl('tableBox');
+    if (!box) return;
+    const list = Array.isArray(trades) ? trades : [];
+    const rows = list.slice().sort((a, b) => Number(b.ts) - Number(a.ts)).slice(0, 2000);
+    const html = ['<table><thead><tr><th>时间</th><th>方向</th><th>价格</th><th>数量</th><th>成交额</th><th>ID</th></tr></thead><tbody>']
+      .concat(rows.map(t => {
+        const d = new Date(Number(t.ts) || Date.now());
+        const time = `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}.${String(d.getMilliseconds()).padStart(3, '0')}`;
+        const side = t && t.isBuyer ? 'BUY' : 'SELL';
+        const cls = t && t.isBuyer ? 'text-success' : 'text-danger';
+        const price = Number(t && t.price);
+        const qty = Number(t && t.qty);
+        const quote = Number(t && t.quote);
+        const id = t && t.id != null ? String(t.id) : '-';
+        return `<tr>
+          <td>${time}</td>
+          <td class="${cls}">${side}</td>
+          <td>${Number.isFinite(price) ? price.toFixed(6) : '-'}</td>
+          <td>${Number.isFinite(qty) ? qty.toFixed(6) : '-'}</td>
+          <td>${Number.isFinite(quote) ? (window.volFmt ? window.volFmt(quote) : quote.toFixed(2)) : '-'}</td>
+          <td>${id}</td>
+        </tr>`;
+      }))
+      .concat(['</tbody></table>']).join('');
+    box.innerHTML = html;
+  };
+
+  const buildCsv = (trades) => {
+    const list = Array.isArray(trades) ? trades : [];
+    const head = ['id', 'ts', 'time', 'side', 'price', 'qty', 'quote'];
+    const lines = [head.join(',')];
+    for (const t of list.slice().sort((a, b) => Number(a.ts) - Number(b.ts))) {
+      const ts = Number(t && t.ts);
+      const d = new Date(Number.isFinite(ts) ? ts : Date.now());
+      const time = d.toISOString();
+      const side = t && t.isBuyer ? 'BUY' : 'SELL';
+      const price = Number(t && t.price);
+      const qty = Number(t && t.qty);
+      const quote = Number(t && t.quote);
+      const id = t && t.id != null ? String(t.id) : '';
+      lines.push([
+        id,
+        Number.isFinite(ts) ? String(ts) : '',
+        time,
+        side,
+        Number.isFinite(price) ? String(price) : '',
+        Number.isFinite(qty) ? String(qty) : '',
+        Number.isFinite(quote) ? String(quote) : ''
+      ].join(','));
+    }
+    return lines.join('\n');
+  };
+
+  const downloadText = (name, text) => {
+    const blob = new Blob([text], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  let currentTrades = [];
+  let currentMeta = null;
+  let tracking = false;
+  let trackingTimer = null;
+  let __loadingTrades = false;
+
+  const renderAll = (trades, meta) => {
+    currentTrades = Array.isArray(trades) ? trades : [];
+    currentMeta = meta || null;
+
+    const metric = getEl('metric') && getEl('metric').value ? String(getEl('metric').value) : 'quote';
+    const label = metricLabel(metric);
+    const bTitle = getEl('bucketTitle');
+    const cTitle = getEl('cumTitle');
+    if (bTitle) bTitle.textContent = `分桶${label === 'Count' ? '成交笔数' : (label === 'Qty' ? '成交量' : '成交额')}（${label}）`;
+    if (cTitle) cTitle.textContent = `滑动累计${label === 'Count' ? '成交笔数' : (label === 'Qty' ? '成交量' : '成交额')}（${label}）`;
+
+    renderTable(currentTrades);
+
+    const buyTrades = currentTrades.filter(t => t && t.isBuyer);
+    const sellTrades = currentTrades.filter(t => t && !t.isBuyer);
+    const n = currentTrades.length;
+    const nBuy = buyTrades.length;
+    const nSell = sellTrades.length;
+    const sumQtyBuy = buyTrades.reduce((s, t) => s + (Number(t.qty) || 0), 0);
+    const sumQtySell = sellTrades.reduce((s, t) => s + (Number(t.qty) || 0), 0);
+    const sumQty = sumQtyBuy + sumQtySell;
+    const sumQuoteBuy = buyTrades.reduce((s, t) => s + (Number(t.quote) || 0), 0);
+    const sumQuoteSell = sellTrades.reduce((s, t) => s + (Number(t.quote) || 0), 0);
+    const sumQuote = sumQuoteBuy + sumQuoteSell;
+
+    const fmtQty = (v) => window.volFmt ? window.volFmt(v) : (Number.isFinite(v) ? v.toFixed(2) : '-');
+    const fmtQuote = (v) => window.volFmt ? window.volFmt(v) : (Number.isFinite(v) ? v.toFixed(2) : '-');
+    setText('summary', `笔数 ${n} (BUY ${nBuy} / SELL ${nSell}) · Qty ${fmtQty(sumQty)} · Quote ${fmtQuote(sumQuote)}`);
+
+    const startTime = meta && Number.isFinite(Number(meta.startTime)) ? Number(meta.startTime) : null;
+    const endTime = meta && Number.isFinite(Number(meta.endTime)) ? Number(meta.endTime) : null;
+    const bucketMs = Number(getEl('bucketMs') && getEl('bucketMs').value);
+    if (startTime != null && endTime != null && Number.isFinite(bucketMs)) {
+      const buckets = groupByBucket(currentTrades, startTime, endTime, bucketMs, metric);
+      const yFmt = (v) => {
+        if (metric === 'count') return String(Math.round(v));
+        return window.volFmt ? window.volFmt(v) : String(Math.round(v));
+      };
+      drawStackedBars('volumeBars', buckets, { yFmt });
+      setText('barsMeta', `分桶 ${Math.round(bucketMs / 1000)}s · ${buckets.length} 桶`);
+
+      const win = Number(getEl('slideWindowMs') && getEl('slideWindowMs').value);
+      const step = Number(getEl('slideStepMs') && getEl('slideStepMs').value);
+      const cum = slidingCum(currentTrades, startTime, endTime, win, step, metric);
+      drawStackedBars('cumBars', cum, { yFmt });
+      setText('cumMeta', `窗口 ${Math.round(win / 60000)}m · 步长 ${Math.round(step / 1000)}s · ${cum.length} 点`);
+    }
+  };
+
+  const runDivDiagnostics = () => {
+    const targets = document.querySelectorAll('.card, .navbar, .grid, .table-container');
+    let n = 0;
+    targets.forEach((el) => {
+      if (!el) return;
+      const ov = el.scrollWidth > el.clientWidth;
+      if (ov) n += 1;
+      el.classList.toggle('has-overflow', !!ov);
+    });
+    const texts = document.querySelectorAll('.card label, .card .btn, .card .text-muted');
+    texts.forEach((el) => {
+      if (!el) return;
+      const ov = el.scrollWidth > el.clientWidth;
+      if (ov) el.classList.add('whitespace-nowrap');
+    });
+    const msgEl = getEl('msg');
+    if (msgEl) msgEl.title = msgEl.textContent || '';
+    return n;
+  };
+
+  const loadSymbolList = async () => {
+    try {
+      const r = await fetchJson('/api/recent', null, 8000);
+      const j = r && r.json ? r.json : null;
+      const data = j && j.data ? j.data : null;
+      const set = new Set();
+      if (data && typeof data === 'object') {
+        Object.keys(data).forEach((k) => {
+          const arr = Array.isArray(data[k]) ? data[k] : [];
+          arr.forEach((it) => { if (it && it.symbol) set.add(String(it.symbol).toUpperCase()); });
+        });
+      }
+      const listEl = getEl('symbolList');
+      if (!listEl) return;
+      listEl.innerHTML = Array.from(set).slice(0, 2000).map(s => `<option value="${s}"></option>`).join('');
+    } catch (e) {}
+  };
+
+  const applyPresetRange = () => {
+    const m = Number(getEl('rangePreset') && getEl('rangePreset').value);
+    const mins = Number.isFinite(m) ? Math.max(1, Math.min(24 * 60, m)) : 15;
+    const end = Date.now();
+    const start = end - mins * 60 * 1000;
+    const sEl = getEl('startTime');
+    const eEl = getEl('endTime');
+    if (sEl) sEl.value = toLocalInput(start);
+    if (eEl) eEl.value = toLocalInput(end);
+  };
+
+  const setLoading = (loading) => {
+    const btn = getEl('refreshBtn');
+    const icon = getEl('refreshIcon');
+    const spin = getEl('refreshSpinner');
+    if (btn) {
+      btn.disabled = !!loading;
+      btn.style.opacity = loading ? '0.7' : '1';
+      btn.style.cursor = loading ? 'not-allowed' : 'pointer';
+    }
+    if (icon) icon.style.display = loading ? 'none' : 'inline';
+    if (spin) spin.style.display = loading ? 'inline-block' : 'none';
+    __loadingTrades = !!loading;
+  };
+
+  const loadTrades = async () => {
+    if (__loadingTrades) return;
+    const symbol = normalizeSymbol(getEl('symbolInput') && getEl('symbolInput').value);
+    if (!symbol) { setText('msg', '请输入币对'); return; }
+    const sRaw = getEl('startTime') && getEl('startTime').value;
+    const eRaw = getEl('endTime') && getEl('endTime').value;
+    const startTime = sRaw ? new Date(sRaw).getTime() : NaN;
+    const endTime = eRaw ? new Date(eRaw).getTime() : NaN;
+    if (!Number.isFinite(startTime) || !Number.isFinite(endTime) || endTime <= startTime) { setText('msg', '时间范围无效'); return; }
+
+    const minQuote = Number(getEl('minQuote') && getEl('minQuote').value);
+    const limit = Number(getEl('limit') && getEl('limit').value);
+
+    setLoading(true);
+    try {
+      setText('msg', '拉取中...');
+      const params = new URLSearchParams({
+        symbol,
+        startTime: String(startTime),
+        endTime: String(endTime),
+        limit: String(Number.isFinite(limit) ? limit : 2000),
+        minQuote: String(Number.isFinite(minQuote) ? minQuote : 0)
+      });
+      const r = await fetchJson('/api/market-trades?' + params.toString(), null, 12000);
+      const j = r && r.json ? r.json : null;
+      if (!r.ok || !j || !j.ok) {
+        setText('msg', `失败${r && r.status ? `(${r.status})` : ''}`);
+        renderAll([], { startTime, endTime });
+        return;
+      }
+      const data = Array.isArray(j.data) ? j.data : [];
+      setText('msg', `OK ${data.length}条`);
+      setText('dataUpdateTime', new Date().toLocaleTimeString());
+      try { localStorage.setItem('trades_symbol_v1', symbol); } catch (e) {}
+      renderAll(data, (j.meta ? Object.assign({}, j.meta, { startTime, endTime }) : { startTime, endTime }));
+    } catch (e) {
+      setText('msg', '拉取失败');
+      renderAll([], { startTime, endTime });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const getPresetMins = () => {
+    const m = Number(getEl('rangePreset') && getEl('rangePreset').value);
+    return Number.isFinite(m) ? Math.max(1, Math.min(24 * 60, m)) : 15;
+  };
+
+  const fetchRange = async (symbol, startTime, endTime, limit, minQuote) => {
+    const params = new URLSearchParams({ symbol, startTime: String(startTime), endTime: String(endTime) });
+    if (Number.isFinite(limit)) params.set('limit', String(limit));
+    if (Number.isFinite(minQuote)) params.set('minQuote', String(minQuote));
+    const r = await fetchJson('/api/market-trades?' + params.toString(), null, 12000);
+    const j = r && r.json ? r.json : null;
+    return { ok: r && r.ok && j && j.ok, data: (j && j.data) ? j.data : [], meta: j && j.meta ? j.meta : null, status: r && r.status };
+  };
+
+  const mergeTrades = (existing, added, newStart, limit) => {
+    const base = Array.isArray(existing) ? existing.slice() : [];
+    const ids = new Set(base.map(t => (t && t.id != null) ? String(t.id) : ''));
+    const app = (Array.isArray(added) ? added : []).filter(t => {
+      const id = (t && t.id != null) ? String(t.id) : '';
+      if (!id) return true;
+      if (ids.has(id)) return false;
+      ids.add(id);
+      return true;
+    });
+    const out = base.concat(app);
+    out.sort((a, b) => Number(a && a.ts) - Number(b && b.ts));
+    const pruned = out.filter(t => Number(t && t.ts) >= newStart);
+    if (Number.isFinite(limit) && pruned.length > limit) return pruned.slice(pruned.length - limit);
+    return pruned;
+  };
+
+  const tickIncremental = async () => {
+    if (__loadingTrades) return;
+    const symbol = normalizeSymbol(getEl('symbolInput') && getEl('symbolInput').value);
+    if (!symbol) return;
+    const mins = getPresetMins();
+    const last = currentMeta;
+    const now = Date.now();
+    const newEnd = now;
+    const newStart = newEnd - mins * 60 * 1000;
+    const lastEndNum = last && Number.isFinite(Number(last.endTime)) ? Number(last.endTime) : null;
+    const deltaStart = lastEndNum != null ? Math.max(lastEndNum, newStart) : newStart;
+    if (!(newEnd > deltaStart)) return;
+    const minQuote = Number(getEl('minQuote') && getEl('minQuote').value);
+    const limit = Number(getEl('limit') && getEl('limit').value);
+    try {
+      __loadingTrades = true;
+      const res = await fetchRange(symbol, deltaStart, newEnd, Number.isFinite(limit) ? limit : 2000, Number.isFinite(minQuote) ? minQuote : 0);
+      if (!res.ok) return;
+      const incoming = Array.isArray(res.data) ? res.data : [];
+      const merged = mergeTrades(currentTrades, incoming, newStart, Number.isFinite(limit) ? limit : 2000);
+      const meta = Object.assign({}, res.meta || {}, { startTime: newStart, endTime: newEnd });
+      setText('msg', `跟踪 +${incoming.length}条`);
+      setText('dataUpdateTime', new Date().toLocaleTimeString());
+      renderAll(merged, meta);
+    } finally {
+      __loadingTrades = false;
+    }
+  };
+
+  const updateTrackBtn = () => {
+    const btn = getEl('trackBtn');
+    if (!btn) return;
+    btn.classList.toggle('primary', !!tracking);
+    btn.textContent = tracking ? '跟踪中' : '跟踪模式';
+  };
+
+  const startTracking = () => {
+    const step = Number(getEl('slideStepMs') && getEl('slideStepMs').value);
+    const stepMs = Number.isFinite(step) ? Math.max(5000, step) : 10000;
+    tracking = true;
+    updateTrackBtn();
+    try { localStorage.setItem('trades_track_enabled_v1', 'true'); } catch (e) {}
+    const tick = async () => {
+      if (!currentMeta || !Number.isFinite(Number(currentMeta.endTime))) {
+        applyPresetRange();
+        await loadTrades();
+      } else {
+        await tickIncremental();
+      }
+    };
+    if (trackingTimer) clearInterval(trackingTimer);
+    trackingTimer = setInterval(tick, stepMs);
+    tick();
+  };
+
+  const stopTracking = () => {
+    tracking = false;
+    updateTrackBtn();
+    try { localStorage.setItem('trades_track_enabled_v1', 'false'); } catch (e) {}
+    if (trackingTimer) { clearInterval(trackingTimer); trackingTimer = null; }
+  };
+
+  const exportTrades = () => {
+    const symbol = normalizeSymbol(getEl('symbolInput') && getEl('symbolInput').value);
+    const meta = currentMeta || {};
+    const st = Number(meta.startTime);
+    const et = Number(meta.endTime);
+    const d = new Date();
+    const name = `${symbol || 'trades'}_${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}_${pad2(d.getHours())}${pad2(d.getMinutes())}.csv`;
+    const csv = buildCsv(currentTrades);
+    downloadText(name, csv);
+    if (Number.isFinite(st) && Number.isFinite(et)) {
+      setText('msg', `已导出 ${currentTrades.length}条 (${new Date(st).toLocaleString()} - ${new Date(et).toLocaleString()})`);
+    }
+  };
+
+  const bind = () => {
+    const applyBtn = getEl('applyRangeBtn');
+    const refreshBtn = getEl('refreshBtn');
+    const exportBtn = getEl('exportBtn');
+    const trackBtn = getEl('trackBtn');
+    if (applyBtn) applyBtn.onclick = () => applyPresetRange();
+    if (refreshBtn) refreshBtn.onclick = () => loadTrades();
+    if (exportBtn) exportBtn.onclick = () => exportTrades();
+    if (trackBtn) trackBtn.onclick = () => { tracking ? stopTracking() : startTracking(); };
+
+    const quickReload = () => { if (currentTrades && currentTrades.length) renderAll(currentTrades, currentMeta); };
+    ['metric', 'bucketMs', 'slideWindowMs', 'slideStepMs'].forEach((id) => {
+      const el = getEl(id);
+      if (el) el.onchange = () => quickReload();
+    });
+    window.addEventListener('resize', () => { try { runDivDiagnostics(); } catch (e) {} });
+  };
+
+  const init = async () => {
+    try {
+      const symbolSaved = localStorage.getItem('trades_symbol_v1');
+      if (symbolSaved && getEl('symbolInput')) getEl('symbolInput').value = String(symbolSaved);
+    } catch (e) {}
+    applyPresetRange();
+    bind();
+    await loadSymbolList();
+
+    try { runDivDiagnostics(); } catch (e) {}
+
+    try {
+      const t = localStorage.getItem('trades_track_enabled_v1');
+      if (t === 'true') startTracking(); else updateTrackBtn();
+    } catch (e) { updateTrackBtn(); }
+
+  };
+
+  init();
+})();
+</script>
+</body>
+</html>

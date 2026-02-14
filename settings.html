@@ -1,0 +1,513 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>个人账户 - Binance Monitor</title>
+<link rel="icon" type="image/x-icon" href="favicon.ico">
+<link rel="stylesheet" href="style.css?v=1.2">
+<style>
+  .avatar-placeholder {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--primary), var(--primary-hover));
+    color: white;
+    font-size: 24px;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 16px;
+  }
+  .status-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    margin-right: 6px;
+  }
+  .status-dot.active { background-color: var(--success); }
+  .status-dot.inactive { background-color: var(--text-muted); }
+  
+  .info-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .info-row:last-child { border-bottom: none; }
+  
+  .network-status-item {
+    background: var(--bg-body);
+    padding: 12px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    margin-bottom: 8px;
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <nav class="navbar">
+    <div class="navbar-left">
+      <div class="brand">Sanhe Monitor (内测版|Q群：1072405130)</div>
+      <div class="status-badge">
+        <span>API: <span id="apiStatus" class="text-success">检测中</span></span>
+        <span style="border-left: 1px solid var(--border); padding-left: 8px;">更新: <span id="dataUpdateTime">-</span></span>
+      </div>
+    </div>
+    <div class="nav-links">
+      <a href="home.html" class="nav-link">首页</a>
+      <a href="index.html" class="nav-link">监控</a>
+      <a href="recommend.html" class="nav-link">推荐</a>
+      <a href="trinity.html" class="nav-link">三和</a>
+      <a href="tianhe.html" class="nav-link">天和</a>
+      <a href="filter.html" class="nav-link">过滤</a>
+      <a href="history.html" class="nav-link">历史</a>
+      <a href="logs.html" class="nav-link">日志</a>
+      <a href="trades.html" class="nav-link">成交</a>
+      <a href="settings.html" class="nav-link active">账户</a>
+    </div>
+  </nav>
+
+  <header class="page-header flex justify-between items-center">
+    <div>
+      <h1>个人账户</h1>
+      <p class="text-muted text-sm">管理登录会话与系统设置</p>
+    </div>
+  </header>
+
+  <div class="grid-lg">
+
+    <!-- Account Profile Card -->
+    <div class="card h-full">
+      <div class="flex flex-col items-center p-4">
+        <div class="avatar-placeholder" id="avatar">BM</div>
+        <h2 id="meNameDisplay" class="mb-0">Guest</h2>
+        <span class="text-sm text-muted mt-2">管理员权限</span>
+      </div>
+      
+      <div class="mt-4 px-2">
+        <div class="info-row">
+          <span class="text-sm text-muted">当前账号</span>
+          <span id="meName" class="text-main font-medium">-</span>
+        </div>
+        <div class="info-row">
+          <span class="text-sm text-muted">登录状态</span>
+          <span class="flex items-center text-sm"><span class="status-dot active"></span><span id="meStatus">已登录</span></span>
+        </div>
+        <div class="info-row">
+          <span class="text-sm text-muted">会话有效期</span>
+          <span id="meExp" class="text-muted text-sm">-</span>
+        </div>
+        <div class="info-row">
+          <span class="text-sm text-muted">授权到期时间</span>
+          <span id="licenseExpire" class="text-muted text-sm">-</span>
+        </div>
+        <div class="info-row">
+          <span class="text-sm text-muted">授权状态</span>
+          <span id="licenseStatus" class="text-sm">检测中</span>
+        </div>
+      </div>
+
+      <div class="mt-8 flex justify-center">
+        <button id="logoutBtn" class="btn text-danger w-full justify-center">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mr-2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+          退出登录
+        </button>
+      </div>
+      <div class="text-center mt-2">
+        <span id="logoutMsg" class="text-xs text-muted"></span>
+      </div>
+    </div>
+
+    <!-- Theme Settings Card -->
+    <div class="card h-full">
+      <div class="flex justify-between items-center mb-6">
+        <h2>外观设置</h2>
+      </div>
+      <div class="info-row">
+        <span class="text-sm text-muted">主题模式</span>
+        <div class="flex items-center gap-2">
+           <span class="text-xs text-muted" id="themeLabel">暗色</span>
+           <label class="switch">
+            <input id="themeSwitch" type="checkbox">
+            <span class="slider"></span>
+          </label>
+        </div>
+      </div>
+      <div class="mt-4 text-xs text-muted">
+        切换主题将立即生效并保存到本地设置。
+      </div>
+    </div>
+
+    <!-- Network Settings Card -->
+    <div class="card h-full">
+      <div class="flex justify-between items-center mb-6">
+        <h2>网络设置</h2>
+        <div class="flex items-center gap-4">
+          <div class="flex items-center gap-2">
+            <span class="text-xs text-muted">自动</span>
+            <label class="switch">
+              <input id="proxyAuto" type="checkbox">
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-xs text-muted">启用代理</span>
+            <label class="switch">
+              <input id="proxyUse" type="checkbox">
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div id="proxySettingsPanel" class="transition-opacity duration-200">
+        <div class="grid grid-cols-2 gap-4 mb-4">
+          <div class="form-group">
+            <label class="form-label">代理地址 (Host)</label>
+            <input id="proxyHost" type="text" class="form-input" placeholder="127.0.0.1">
+          </div>
+          <div class="form-group">
+            <label class="form-label">代理端口 (Port)</label>
+            <input id="proxyPort" type="number" min="1" max="65535" step="1" class="form-input" placeholder="10809">
+          </div>
+        </div>
+
+        <div class="flex items-center gap-3 mb-6">
+          <button id="proxySaveBtn" class="btn primary flex-1">保存设置</button>
+          <button id="proxyAutoBtn" class="btn flex-1">自动判断并应用</button>
+        </div>
+        <div class="text-center mb-4">
+           <span id="proxyMsg" class="text-xs"></span>
+        </div>
+      </div>
+
+      <div class="border-t border-gray-800 pt-4 mt-4">
+        <h3 class="text-sm font-medium mb-3 text-muted">连接诊断</h3>
+        <div class="grid grid-cols-2 gap-3">
+          <div class="network-status-item">
+            <div class="text-xs text-muted mb-1">直连 Binance</div>
+            <div id="directBinance" class="text-sm font-mono">-</div>
+          </div>
+          <div class="network-status-item">
+            <div class="text-xs text-muted mb-1">代理 TCP 延迟</div>
+            <div id="proxyTcp" class="text-sm font-mono">-</div>
+          </div>
+          <div class="network-status-item">
+             <div class="text-xs text-muted mb-1">当前链路</div>
+             <div id="currentBinance" class="text-sm font-mono">-</div>
+          </div>
+          <div class="network-status-item">
+             <div class="text-xs text-muted mb-1">推荐链路</div>
+             <div id="recommendedMode" class="text-sm font-mono">-</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script src="common.js"></script>
+<script>
+  // Page specific logic for settings
+  document.addEventListener('DOMContentLoaded', async () => {
+    // 1. Check Login
+    const token = localStorage.getItem('bm_token');
+    const user = localStorage.getItem('bm_user');
+
+    const meNameEl = document.getElementById('meName');
+    const meNameDisplayEl = document.getElementById('meNameDisplay');
+    const avatarEl = document.getElementById('avatar');
+    const meStatusEl = document.getElementById('meStatus');
+    const meExpEl = document.getElementById('meExp');
+    const meDotEl = meStatusEl ? meStatusEl.previousElementSibling : null;
+    const licenseExpireEl = document.getElementById('licenseExpire');
+    const licenseStatusEl = document.getElementById('licenseStatus');
+
+    const setLoggedOut = () => {
+      meNameEl.textContent = '未登录';
+      meNameDisplayEl.textContent = 'Guest';
+      avatarEl.textContent = 'BM';
+      meStatusEl.textContent = '未登录';
+      if (meDotEl) meDotEl.className = 'status-dot inactive';
+      meExpEl.textContent = '-';
+    };
+
+    const setLoggedIn = (username, expMs) => {
+      const u = String(username || 'Admin');
+      meNameEl.textContent = u;
+      meNameDisplayEl.textContent = u;
+      avatarEl.textContent = u.substring(0, 2).toUpperCase();
+      meStatusEl.textContent = '已登录';
+      if (meDotEl) meDotEl.className = 'status-dot active';
+      if (typeof expMs === 'number' && Number.isFinite(expMs) && expMs > 0) {
+        meExpEl.textContent = new Date(expMs).toLocaleString();
+      } else {
+        meExpEl.textContent = '未知';
+      }
+    };
+
+    try {
+      const r = await fetch('/api/me', { cache: 'no-store', credentials: 'same-origin' });
+      const me = await r.json().catch(() => null);
+      if (me && me.ok) {
+        const name = me.username || user || 'Admin';
+        setLoggedIn(name, me.exp);
+        if (me.username) localStorage.setItem('bm_user', String(me.username));
+      } else {
+        if (token || user) {
+          localStorage.removeItem('bm_token');
+          localStorage.removeItem('bm_user');
+        }
+        setLoggedOut();
+      }
+    } catch (e) {
+      if (token || user) setLoggedIn(user || 'Admin', null);
+      else setLoggedOut();
+    }
+
+    const updateLicense = async () => {
+      if (!licenseExpireEl || !licenseStatusEl) return;
+      try {
+        const r = await fetch('/api/license-check', { cache: 'no-store', credentials: 'same-origin' });
+        const j = await r.json().catch(() => null);
+        if (!r.ok || !j || !j.ok) {
+          licenseStatusEl.textContent = '未知';
+          return;
+        }
+        if (typeof j.expireAt === 'number' && Number.isFinite(j.expireAt) && j.expireAt > 0) {
+          const d = new Date(j.expireAt);
+          licenseExpireEl.textContent = d.toLocaleDateString();
+        } else {
+          licenseExpireEl.textContent = '-';
+        }
+        if (j.expired) {
+          licenseStatusEl.textContent = '已到期';
+          licenseStatusEl.classList.remove('text-main');
+          licenseStatusEl.classList.add('text-danger');
+        } else {
+          licenseStatusEl.textContent = '正常';
+          licenseStatusEl.classList.remove('text-danger');
+          licenseStatusEl.classList.add('text-main');
+        }
+      } catch (e) {
+        licenseStatusEl.textContent = '检测失败';
+      }
+    };
+
+    updateLicense();
+
+    // Logout
+    document.getElementById('logoutBtn').onclick = async () => {
+      document.getElementById('logoutMsg').textContent = '正在退出...';
+      try {
+        await fetch('/api/logout', { credentials: 'same-origin' });
+      } catch(e) { console.error(e); }
+      
+      localStorage.removeItem('bm_token');
+      localStorage.removeItem('bm_user');
+      document.getElementById('logoutMsg').textContent = '已退出，正在跳转...';
+      location.href = 'login.html';
+    };
+
+    // 1.5 Theme Settings
+    const themeSwitch = document.getElementById('themeSwitch');
+    const themeLabel = document.getElementById('themeLabel');
+    
+    // Init state from current theme
+    const currentTheme = window.getTheme();
+    const isLight = currentTheme === 'light';
+    themeSwitch.checked = isLight;
+    themeLabel.textContent = isLight ? '亮色' : '暗色';
+
+    themeSwitch.addEventListener('change', (e) => {
+        const isLight = e.target.checked;
+        const newTheme = isLight ? 'light' : 'dark';
+        window.setTheme(newTheme);
+        themeLabel.textContent = isLight ? '亮色' : '暗色';
+    });
+
+    // 2. Proxy Settings
+    const proxyUseEl = document.getElementById('proxyUse');
+    const proxyAutoEl = document.getElementById('proxyAuto');
+    const proxyHostEl = document.getElementById('proxyHost');
+    const proxyPortEl = document.getElementById('proxyPort');
+    const proxySaveBtn = document.getElementById('proxySaveBtn');
+    const proxyAutoBtn = document.getElementById('proxyAutoBtn');
+    const proxyMsg = document.getElementById('proxyMsg');
+    
+    // Load current config
+    const loadConfig = async () => {
+      try {
+        const r = await fetch('/api/proxy-config');
+        const d = await r.json();
+        if(d) {
+           proxyUseEl.checked = !!d.use;
+           proxyAutoEl.checked = !!d.auto;
+           proxyHostEl.value = d.host || '';
+           proxyPortEl.value = d.port || '';
+        }
+        const isAuto = !!(d && d.auto);
+        proxyUseEl.disabled = isAuto;
+      } catch(e) {
+        console.error(e);
+      }
+    };
+    loadConfig();
+
+    proxyAutoEl.addEventListener('change', async () => {
+      const auto = !!proxyAutoEl.checked;
+      proxyMsg.textContent = '保存中...';
+      proxyMsg.className = 'text-xs text-muted';
+      try {
+        const headers = {'Content-Type': 'application/json'};
+        if (token) headers['Authorization'] = 'Bearer ' + token;
+        const r = await fetch('/api/proxy-config', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            auto,
+            use: !!proxyUseEl.checked,
+            host: String(proxyHostEl.value || '').trim(),
+            port: parseInt(String(proxyPortEl.value || '').trim())
+          })
+        });
+        const res = await r.json();
+        if (res && res.ok) {
+          proxyMsg.textContent = auto ? '已开启自动网络' : '已关闭自动网络';
+          proxyMsg.className = 'text-xs text-success';
+          await loadConfig();
+          await pollStatus();
+        } else {
+          proxyMsg.textContent = '保存失败';
+          proxyMsg.className = 'text-xs text-danger';
+        }
+      } catch (e) {
+        proxyMsg.textContent = '请求错误';
+        proxyMsg.className = 'text-xs text-danger';
+      }
+    });
+
+    proxySaveBtn.onclick = async () => {
+      const use = proxyUseEl.checked;
+      const auto = !!proxyAutoEl.checked;
+      const host = proxyHostEl.value.trim();
+      const port = parseInt(proxyPortEl.value.trim());
+
+      if (use && (!host || !port)) {
+        proxyMsg.textContent = '启用代理时必须填写 Host 和 Port';
+        proxyMsg.className = 'text-xs text-danger';
+        return;
+      }
+
+      try {
+        const headers = {'Content-Type': 'application/json'};
+        if (token) headers['Authorization'] = 'Bearer ' + token;
+        
+        const r = await fetch('/api/proxy-config', {
+          method: 'POST',
+          headers: headers,
+          body: JSON.stringify({ use, host, port, auto })
+        });
+        const res = await r.json();
+        if(res.ok) {
+          proxyMsg.textContent = '保存成功';
+          proxyMsg.className = 'text-xs text-success';
+          setTimeout(() => proxyMsg.textContent = '', 2000);
+          await loadConfig();
+          try { pollStatus(); } catch (e) {}
+        } else {
+          proxyMsg.textContent = '保存失败: ' + (res.error || 'Unknown');
+          proxyMsg.className = 'text-xs text-danger';
+        }
+      } catch(e) {
+        proxyMsg.textContent = '请求错误';
+        proxyMsg.className = 'text-xs text-danger';
+      }
+    };
+
+    proxyAutoBtn.onclick = async () => {
+      proxyMsg.textContent = '自动判断中...';
+      proxyMsg.className = 'text-xs text-muted';
+      try {
+        const headers = {'Content-Type': 'application/json'};
+        if (token) headers['Authorization'] = 'Bearer ' + token;
+        const r = await fetch('/api/network-auto', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ apply: true })
+        });
+        const j = await r.json().catch(() => null);
+        if (j && j.ok) {
+          proxyMsg.textContent = j.applied ? '已应用推荐链路' : '无需调整';
+          proxyMsg.className = 'text-xs text-success';
+          await loadConfig();
+          await pollStatus();
+        } else {
+          proxyMsg.textContent = '自动判断失败';
+          proxyMsg.className = 'text-xs text-danger';
+        }
+      } catch (e) {
+        proxyMsg.textContent = '请求错误';
+        proxyMsg.className = 'text-xs text-danger';
+      }
+    };
+
+    // 3. Status Polling
+    const pollStatus = async () => {
+      try {
+        const r = await fetch('/api/network-check');
+        const d = await r.json();
+        
+        
+        
+        const apiOk = d.binance && d.binance.ok;
+        document.getElementById('apiStatus').textContent = apiOk ? '正常' : '异常';
+        document.getElementById('apiStatus').className = apiOk ? 'text-success' : 'text-danger';
+        document.getElementById('dataUpdateTime').textContent = new Date().toLocaleTimeString();
+
+        // Network stats
+        const latencyColor = (ms) => {
+           if(ms === -1 || ms == null) return 'text-danger';
+           if(ms < 200) return 'text-success';
+           if(ms < 500) return 'text-warning';
+           return 'text-danger';
+        };
+
+        const direct = document.getElementById('directBinance');
+        const dMs = (d.direct && typeof d.direct.ms === 'number') ? d.direct.ms : -1;
+        direct.textContent = (dMs === -1) ? '超时' : dMs + 'ms';
+        direct.className = 'text-sm font-mono ' + latencyColor(dMs);
+
+        const pTcp = document.getElementById('proxyTcp');
+        const pMs = (d.proxy && typeof d.proxy.tcpMs === 'number') ? d.proxy.tcpMs : -1;
+        pTcp.textContent = (pMs === -1) ? '无连接' : pMs + 'ms';
+        pTcp.className = 'text-sm font-mono ' + latencyColor(pMs);
+        
+        const cur = document.getElementById('currentBinance');
+        const cMs = (d.binance && typeof d.binance.ms === 'number') ? d.binance.ms : -1;
+        cur.textContent = (cMs === -1) ? '超时' : cMs + 'ms';
+        cur.className = 'text-sm font-mono ' + latencyColor(cMs);
+
+        const recEl = document.getElementById('recommendedMode');
+        const rec = d && d.recommended && d.recommended.mode ? String(d.recommended.mode) : 'unknown';
+        recEl.textContent = rec === 'proxy' ? '代理' : rec === 'direct' ? '直连' : '未知';
+        recEl.className = 'text-sm font-mono ' + (rec === 'unknown' ? 'text-muted' : 'text-main');
+
+      } catch(e) {
+        console.error(e);
+      }
+    };
+    
+    pollStatus();
+    setInterval(pollStatus, 5000);
+
+  });
+</script>
+</body>
+</html>

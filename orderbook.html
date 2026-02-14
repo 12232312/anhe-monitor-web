@@ -1,0 +1,751 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>订单簿分析 - Binance Monitor(测试中不可使用)</title>
+<link rel="icon" type="image/x-icon" href="favicon.ico">
+<link rel="stylesheet" href="style.css?v=1.1">
+</head>
+<body>
+
+<div class="container">
+  <nav class="navbar">
+    <div class="navbar-left">
+      <div class="brand">Sanhe Monitor (内测版|Q群：1072405130)</div>
+      <div class="status-badge">
+        <span>API: <span id="apiStatus" class="text-success">检测中</span></span>
+        <span style="border-left: 1px solid var(--border); padding-left: 8px;">更新: <span id="dataUpdateTime">-</span></span>
+      </div>
+    </div>
+    <div class="nav-links">
+      <a href="home.html" class="nav-link">首页</a>
+      <a href="index.html" class="nav-link">监控</a>
+      <a href="recommend.html" class="nav-link">推荐</a>
+      <a href="trinity.html" class="nav-link">三和</a>
+      <a href="tianhe.html" class="nav-link">天和</a>
+      <a href="filter.html" class="nav-link">过滤</a>
+      <a href="history.html" class="nav-link">历史</a>
+      <a href="logs.html" class="nav-link">日志</a>
+      <a href="orderbook.html" class="nav-link active">订单簿</a>
+      <a href="trades.html" class="nav-link">成交</a>
+      <a href="settings.html" class="nav-link">账户</a>
+    </div>
+  </nav>
+
+  <header class="mb-6">
+    <h1>订单簿分析</h1>
+    <p class="text-muted text-sm">单币种订单簿与逐笔成交的特征化、预测与回放</p>
+  </header>
+
+  <div class="card mb-4">
+    <div class="flex items-center gap-3" style="flex-wrap:wrap;">
+      <input id="symbolInput" type="text" class="search-input" placeholder="如 BTCUSDT" style="width: 160px" />
+      <select id="sampleMs" class="form-input w-auto">
+        <option value="300" selected>300ms</option>
+        <option value="500">500ms</option>
+        <option value="1000">1000ms</option>
+      </select>
+      <select id="windowMs" class="form-input w-auto">
+        <option value="5000">5秒</option>
+        <option value="30000">30秒</option>
+        <option value="60000">60秒</option>
+      </select>
+      <select id="depthSelect" class="form-input w-auto">
+        <option value="10" selected>深度10</option>
+        <option value="20">深度20</option>
+        <option value="50">深度50</option>
+        <option value="100">深度100</option>
+      </select>
+      <label class="text-xs text-muted" style="display:flex; align-items:center; gap:6px;">
+        <input id="trainToggle" type="checkbox" />
+        训练
+      </label>
+      <select id="modelSelect" class="form-input w-auto"></select>
+      <button id="importModelBtn" class="btn btn-sm">导入模型</button>
+      <button id="refreshBtn" class="btn primary btn-sm">刷新</button>
+      <span id="msg" class="text-xs text-muted"></span>
+    </div>
+  </div>
+
+  <div class="grid" style="grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px;">
+    <div class="card">
+      <div class="flex justify-between items-center mb-3">
+        <h2 style="margin:0;" id="depthTitle">订单簿快照（前10档）</h2>
+      </div>
+      <div class="grid" style="grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;">
+        <div>
+          <h3 class="text-sm text-muted" style="margin:0 0 8px 0;">Bids</h3>
+          <div id="bidsBox" class="table-container" style="max-height:260px; overflow:auto;"></div>
+        </div>
+        <div>
+          <h3 class="text-sm text-muted" style="margin:0 0 8px 0;">Asks</h3>
+          <div id="asksBox" class="table-container" style="max-height:260px; overflow:auto;"></div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="flex justify-between items-center mb-3">
+        <h2 style="margin:0;">特征（窗口下采样）</h2>
+      </div>
+      <div id="featuresBox" class="table-container" style="max-height:320px; overflow:auto;"></div>
+    </div>
+  </div>
+
+  <div class="card mt-4">
+    <div class="flex justify-between items-center mb-3">
+      <h2 style="margin:0;">预测</h2>
+      <div class="text-xs text-muted" id="predMeta"></div>
+    </div>
+    <div id="predBox" class="table-container"></div>
+  </div>
+
+  <div class="card mt-4">
+    <div class="flex justify-between items-center mb-3">
+      <h2 style="margin:0;">训练进度 / 应用收益</h2>
+      <div class="text-xs text-muted" id="trainMeta"></div>
+    </div>
+    <div class="grid" style="grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;">
+      <div>
+        <div class="text-xs text-muted mb-2">训练进度</div>
+        <div id="trainBox" class="table-container"></div>
+        <canvas id="trainCurve" width="520" height="180" style="margin-top:10px; width:100%; height:180px; background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius);"></canvas>
+        <canvas id="trainCurveAcc" width="520" height="180" style="margin-top:10px; width:100%; height:180px; background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius);"></canvas>
+      </div>
+      <div>
+        <div class="text-xs text-muted mb-2">应用收益（按horizon回测）</div>
+        <div id="pnlBox" class="table-container"></div>
+        <canvas id="pnlCurve" width="520" height="180" style="margin-top:10px; width:100%; height:180px; background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius);"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="card mt-4">
+    <div class="flex justify-between items-center mb-3">
+      <h2 style="margin:0;">K线（实际 / 预测）</h2>
+      <div class="text-xs text-muted" id="klineMeta"></div>
+    </div>
+    <div class="grid" style="grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;">
+      <div>
+        <div class="text-xs text-muted mb-2">实际K线</div>
+        <canvas id="klineActual" width="520" height="220" style="width:100%; height:220px; background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius);"></canvas>
+      </div>
+      <div>
+        <div class="text-xs text-muted mb-2">预测K线</div>
+        <canvas id="klinePred" width="520" height="220" style="width:100%; height:220px; background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius);"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="common.js"></script>
+<script>
+(() => {
+  const getEl = (id) => document.getElementById(id);
+  const setText = (id, text) => { const el = getEl(id); if (el) el.textContent = text == null ? '' : String(text); };
+
+  const renderList = (boxId, rows) => {
+    const box = getEl(boxId);
+    if (!box) return;
+    const list = Array.isArray(rows) ? rows : [];
+    const html = ['<table><thead><tr><th>价</th><th>量</th></tr></thead><tbody>']
+      .concat(list.map(it => `<tr><td>${String(it.price)}</td><td>${window.volFmt ? window.volFmt(it.qty) : String(it.qty)}</td></tr>`))
+      .concat(['</tbody></table>']).join('');
+    box.innerHTML = html;
+  };
+  const renderFeatures = (rows) => {
+    const box = getEl('featuresBox');
+    if (!box) return;
+    const list = Array.isArray(rows) ? rows : [];
+    const html = ['<table><thead><tr><th>时间</th><th>中间价</th><th>价差</th><th>失衡</th><th>斜率B/A</th><th>流不平衡</th><th>大单冲击</th><th>簇数</th><th>簇均长</th><th>深度突变</th></tr></thead><tbody>']
+      .concat(list.slice(-100).map(it => {
+        const ts = new Date(it.ts||Date.now()); const pad = (x)=>String(x).padStart(2,'0');
+        const tstr = `${ts.getHours()}:${pad(ts.getMinutes())}:${pad(ts.getSeconds())}.${String(ts.getMilliseconds()).padStart(3,'0')}`;
+        const slopeBA = `${(it.slopeBid!=null?it.slopeBid.toFixed(2):'-')}/${(it.slopeAsk!=null?it.slopeAsk.toFixed(2):'-')}`;
+        return `<tr>
+          <td>${tstr}</td>
+          <td>${it.mid!=null?it.mid.toFixed(4):'-'}</td>
+          <td>${it.spread!=null?it.spread.toFixed(4):'-'}</td>
+          <td>${it.imbalance!=null?it.imbalance.toFixed(2):'-'}</td>
+          <td>${slopeBA}</td>
+          <td>${it.orderflowImbalance!=null?it.orderflowImbalance.toFixed(2):'-'}</td>
+          <td>${it.bigImpact!=null?it.bigImpact.toFixed(2):'-'}</td>
+          <td>${it.clusterCount!=null?String(it.clusterCount):'-'}</td>
+          <td>${it.clusterAvgLen!=null?Number(it.clusterAvgLen).toFixed(2):'-'}</td>
+          <td>${it.depthJumpFreq!=null?String(it.depthJumpFreq):'-'}</td>
+        </tr>`;
+      }))
+      .concat(['</tbody></table>']).join('');
+    box.innerHTML = html;
+  };
+
+  const renderPred = (p) => {
+    const box = getEl('predBox');
+    if (!box) return;
+    const metaEl = getEl('predMeta');
+
+    const model = p && p.model ? String(p.model) : '-';
+    const yPred = p && p.y_pred ? String(p.y_pred) : '-';
+    const scoreNum = p && p.score != null ? Number(p.score) : null;
+    const predRetNum = p && p.predRet != null ? Number(p.predRet) : null;
+    const metrics = p && p.metrics ? p.metrics : null;
+    const t = p && p.meta && p.meta.time ? new Date(p.meta.time) : null;
+
+    if (metaEl) {
+      const timeStr = t ? t.toLocaleTimeString() : '-';
+      const extra = p && p.meta && p.meta.fallback ? 'fallback' : '';
+      metaEl.textContent = extra ? `${timeStr} · ${extra}` : timeStr;
+    }
+
+    const html = ['<table><thead><tr><th>模型</th><th>方向</th><th>分数</th><th>预测收益</th><th>训练样本</th><th>trainLoss</th><th>valLoss</th><th>valAcc</th></tr></thead><tbody>']
+      .concat([
+        `<tr>
+          <td>${model}</td>
+          <td>${yPred}</td>
+          <td>${scoreNum != null && Number.isFinite(scoreNum) ? scoreNum.toFixed(4) : '-'}</td>
+          <td>${predRetNum != null && Number.isFinite(predRetNum) ? (predRetNum * 100).toFixed(4) + '%' : '-'}</td>
+          <td>${metrics && metrics.samples != null ? String(metrics.samples) : '-'}</td>
+          <td>${metrics && metrics.trainLoss != null ? Number(metrics.trainLoss).toFixed(6) : '-'}</td>
+          <td>${metrics && metrics.valLoss != null ? Number(metrics.valLoss).toFixed(6) : '-'}</td>
+          <td>${metrics && metrics.valAcc != null ? (Number(metrics.valAcc) * 100).toFixed(2) + '%' : '-'}</td>
+        </tr>`
+      ])
+      .concat(['</tbody></table>']).join('');
+    box.innerHTML = html;
+  };
+
+  const renderTrain = (s) => {
+    const box = getEl('trainBox');
+    if (!box) return;
+    const model = s && s.model ? String(s.model) : '-';
+    const loaded = s && typeof s.loaded === 'boolean' ? (s.loaded ? 'yes' : 'no') : '-';
+    const trainEnabled = s && typeof s.trainEnabled === 'boolean' ? (s.trainEnabled ? 'on' : 'off') : '-';
+    const updatedAt = s && s.updatedAt ? new Date(s.updatedAt) : null;
+    const metrics = s && s.metrics ? s.metrics : null;
+    const steps = s && s.steps != null ? Number(s.steps) : null;
+    const scalerN = s && s.scalerN != null ? Number(s.scalerN) : null;
+    const ts = s && s.targetScale != null ? Number(s.targetScale) : null;
+    const cfg = s && s.trainCfg ? s.trainCfg : null;
+    const horizonMs = cfg && cfg.horizonMs != null ? Number(cfg.horizonMs) : null;
+    const minSamples = cfg && cfg.minSamples != null ? Number(cfg.minSamples) : null;
+    const dsReady = s && s.datasetReady != null ? Number(s.datasetReady) : null;
+    const featsCount = s && s.featuresCount != null ? Number(s.featuresCount) : null;
+
+    const html = ['<table><thead><tr><th>模型</th><th>已加载</th><th>训练开关</th><th>horizon</th><th>ready/min</th><th>features</th><th>samples</th><th>steps</th><th>scalerN</th><th>targetScale</th><th>trainLoss</th><th>valLoss</th><th>valAcc</th></tr></thead><tbody>']
+      .concat([
+        `<tr>
+          <td>${model}</td>
+          <td>${loaded}</td>
+          <td>${trainEnabled}</td>
+          <td>${horizonMs != null && Number.isFinite(horizonMs) ? (horizonMs/1000).toFixed(0) + 's' : '-'}</td>
+          <td>${(dsReady != null && Number.isFinite(dsReady) ? String(dsReady) : '-')}/${(minSamples != null && Number.isFinite(minSamples) ? String(minSamples) : '-')}</td>
+          <td>${featsCount != null && Number.isFinite(featsCount) ? String(featsCount) : '-'}</td>
+          <td>${metrics && metrics.samples != null ? String(metrics.samples) : '-'}</td>
+          <td>${steps != null && Number.isFinite(steps) ? String(steps) : '-'}</td>
+          <td>${scalerN != null && Number.isFinite(scalerN) ? String(scalerN) : '-'}</td>
+          <td>${ts != null && Number.isFinite(ts) ? (ts * 100).toFixed(4) + '%' : '-'}</td>
+          <td>${metrics && metrics.trainLoss != null ? Number(metrics.trainLoss).toFixed(6) : '-'}</td>
+          <td>${metrics && metrics.valLoss != null ? Number(metrics.valLoss).toFixed(6) : '-'}</td>
+          <td>${metrics && metrics.valAcc != null ? (Number(metrics.valAcc) * 100).toFixed(2) + '%' : '-'}</td>
+        </tr>`
+      ])
+      .concat(['</tbody></table>']).join('');
+    box.innerHTML = html;
+
+    const metaEl = getEl('trainMeta');
+    if (metaEl) {
+      metaEl.textContent = updatedAt ? `更新 ${updatedAt.toLocaleTimeString()}` : '';
+    }
+  };
+
+  const renderPnl = (r) => {
+    const box = getEl('pnlBox');
+    if (!box) return;
+    const model = r && r.model ? String(r.model) : '-';
+    const horizonMs = r && r.horizonMs != null ? Number(r.horizonMs) : null;
+    const n = r && r.n != null ? Number(r.n) : null;
+    const cum = r && r.cumRet != null ? Number(r.cumRet) : null;
+    const avg = r && r.avgRet != null ? Number(r.avgRet) : null;
+    const hit = r && r.hitRate != null ? Number(r.hitRate) : null;
+    const mdd = r && r.maxDrawdown != null ? Number(r.maxDrawdown) : null;
+    const ts = r && r.targetScale != null ? Number(r.targetScale) : null;
+
+    const html = ['<table><thead><tr><th>模型</th><th>horizon</th><th>targetScale</th><th>样本数</th><th>累计收益</th><th>平均收益</th><th>胜率</th><th>最大回撤</th></tr></thead><tbody>']
+      .concat([
+        `<tr>
+          <td>${model}</td>
+          <td>${horizonMs != null && Number.isFinite(horizonMs) ? String(horizonMs) + 'ms' : '-'}</td>
+          <td>${ts != null && Number.isFinite(ts) ? (ts * 100).toFixed(4) + '%' : '-'}</td>
+          <td>${n != null && Number.isFinite(n) ? String(n) : '-'}</td>
+          <td>${cum != null && Number.isFinite(cum) ? (cum * 100).toFixed(4) + '%' : '-'}</td>
+          <td>${avg != null && Number.isFinite(avg) ? (avg * 100).toFixed(4) + '%' : '-'}</td>
+          <td>${hit != null && Number.isFinite(hit) ? (hit * 100).toFixed(2) + '%' : '-'}</td>
+          <td>${mdd != null && Number.isFinite(mdd) ? (mdd * 100).toFixed(4) + '%' : '-'}</td>
+        </tr>`
+      ])
+      .concat(['</tbody></table>']).join('');
+    box.innerHTML = html;
+  };
+
+  const fetchJson = async (u, opts, timeoutMs) => {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const t = setTimeout(() => { try { controller && controller.abort(); } catch (e) {} }, Math.max(300, timeoutMs || 6000));
+    try {
+      const r = await fetch(u, Object.assign({ cache: 'no-store' }, opts || {}, controller ? { signal: controller.signal } : {}));
+      const text = await r.text();
+      let json = null;
+      try { json = text ? JSON.parse(text) : null; } catch (e) { json = null; }
+      return { ok: r.ok, status: r.status, json };
+    } finally {
+      clearTimeout(t);
+    }
+  };
+
+  const drawLineChart = (canvasId, points, color) => {
+    const canvas = getEl(canvasId);
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width;
+    const H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+
+    const arr = Array.isArray(points) ? points.filter(p => p && Number.isFinite(p.x) && Number.isFinite(p.y)) : [];
+    if (arr.length < 2) return;
+
+    const xs = arr.map(p => p.x);
+    const ys = arr.map(p => p.y);
+    const minX = Math.min(...xs);
+    const maxX = Math.max(...xs);
+    const minY0 = Math.min(...ys);
+    const maxY0 = Math.max(...ys);
+    const padY = (maxY0 - minY0) * 0.1;
+    const minY = minY0 - padY;
+    const maxY = maxY0 + padY;
+    const dx = maxX === minX ? 1 : (maxX - minX);
+    const dy = maxY === minY ? 1 : (maxY - minY);
+
+    const px = (x) => ((x - minX) / dx) * (W - 16) + 8;
+    const py = (y) => H - (((y - minY) / dy) * (H - 20) + 10);
+
+    ctx.strokeStyle = '#333';
+    ctx.beginPath();
+    [0, 0.25, 0.5, 0.75, 1].forEach((p) => {
+      const y = py(minY + dy * p);
+      ctx.moveTo(0, y);
+      ctx.lineTo(W, y);
+    });
+    ctx.stroke();
+
+    ctx.strokeStyle = color || '#3b82f6';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    arr.forEach((p, i) => {
+      const x = px(p.x);
+      const y = py(p.y);
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+    ctx.lineWidth = 1;
+  };
+
+  const getPaperKey = (symbol, model) => `ob_paper_${String(symbol || '').toUpperCase()}_${String(model || '').toLowerCase()}`;
+  const loadPaperState = (symbol, model) => {
+    try {
+      const raw = localStorage.getItem(getPaperKey(symbol, model));
+      const j = raw ? JSON.parse(raw) : null;
+      if (!j || typeof j !== 'object') return null;
+      if (!Array.isArray(j.equity)) j.equity = [];
+      if (!Array.isArray(j.pending)) j.pending = [];
+      return j;
+    } catch (e) {
+      return null;
+    }
+  };
+  const savePaperState = (symbol, model, st) => {
+    try {
+      localStorage.setItem(getPaperKey(symbol, model), JSON.stringify(st));
+    } catch (e) {}
+  };
+
+  const renderPaperCurve = (symbol, model) => {
+    const st = loadPaperState(symbol, model);
+    const eq = st && Array.isArray(st.equity) ? st.equity : [];
+    const pts = eq.slice(-600).map(p => ({ x: Number(p.ts), y: Number(p.eq) }));
+    drawLineChart('pnlCurve', pts, '#10b981');
+  };
+
+  const updatePaperTrading = (symbol, model, pred, lastFeat) => {
+    if (!symbol || !model || !pred || !lastFeat) return;
+    const ts = Number(lastFeat.ts);
+    const mid = Number(lastFeat.mid);
+    const horizonMs = Number(pred.horizonMs);
+    const y = Number(pred.score);
+    if (!Number.isFinite(ts) || !Number.isFinite(mid) || mid <= 0) return;
+    if (!Number.isFinite(horizonMs) || horizonMs <= 0) return;
+    if (!Number.isFinite(y)) return;
+
+    const side = y >= 0 ? 1 : -1;
+    const st = loadPaperState(symbol, model) || { horizonMs, lastTs: 0, eq: 0, equity: [], pending: [] };
+    st.horizonMs = horizonMs;
+    if (!Array.isArray(st.pending)) st.pending = [];
+    if (!Array.isArray(st.equity)) st.equity = [];
+    if (!Number.isFinite(st.eq)) st.eq = 0;
+
+    const pending = st.pending.filter(t => t && Number.isFinite(t.targetTs) && Number.isFinite(t.entryMid) && t.entryMid > 0 && (t.side === 1 || t.side === -1));
+    const still = [];
+    for (const t of pending) {
+      if (ts >= t.targetTs) {
+        const ret = (mid - t.entryMid) / t.entryMid;
+        const pnl = t.side * ret;
+        st.eq += pnl;
+        st.equity.push({ ts, eq: st.eq });
+      } else {
+        still.push(t);
+      }
+    }
+    st.pending = still;
+
+    if (Number(st.lastTs || 0) !== ts) {
+      st.pending.push({ entryTs: ts, entryMid: mid, side, targetTs: ts + horizonMs });
+      st.lastTs = ts;
+    }
+
+    if (st.equity.length > 5000) st.equity.splice(0, st.equity.length - 5000);
+    if (st.pending.length > 5000) st.pending.splice(0, st.pending.length - 5000);
+    savePaperState(symbol, model, st);
+    renderPaperCurve(symbol, model);
+  };
+
+  async function loadSnapshot() {
+    const symbol = (getEl('symbolInput').value || '').trim().toUpperCase();
+    const depthLimit = Number(getEl('depthSelect') && getEl('depthSelect').value || '10');
+    if (!symbol) { setText('msg','请输入交易对'); return; }
+    setText('msg','加载中...');
+    try {
+      const depthSafe = Number.isFinite(depthLimit) ? Math.max(1, Math.min(1000, depthLimit)) : 10;
+      const titleEl = getEl('depthTitle');
+      if (titleEl) titleEl.textContent = `订单簿快照（前${depthSafe}档）`;
+      const r = await fetchJson(`/api/orderbook/snapshot?symbol=${encodeURIComponent(symbol)}&depth=${depthSafe}`, null, 8000);
+      const j = r && r.json ? r.json : null;
+      if (!r || !r.ok || !(j && j.ok)) throw new Error('snapshot_failed');
+      const d = j && j.data ? j.data : null;
+      renderList('bidsBox', d && d.bids);
+      renderList('asksBox', d && d.asks);
+      setText('msg','已更新');
+      if (window.setDataUpdateTimeNow) window.setDataUpdateTimeNow();
+    } catch(e) { setText('msg','加载失败'); }
+  }
+  async function loadFeatures() {
+    const symbol = (getEl('symbolInput').value || '').trim().toUpperCase();
+    const windowMs = Number(getEl('windowMs').value || '5000');
+    const sampleMs = Number(getEl('sampleMs').value || '300');
+    if (!symbol) return;
+    try {
+      const r = await fetchJson(`/api/features?symbol=${encodeURIComponent(symbol)}&windowMs=${windowMs}&sampleMs=${sampleMs}`, null, 8000);
+      const j = r && r.json ? r.json : null;
+      if (!r || !r.ok || !(j && j.ok)) throw new Error('features_failed');
+      const d = j && j.data ? j.data : [];
+      window.__obLastFeatures = d;
+      renderFeatures(d);
+      loadPredict(d);
+      loadTrainStatus();
+      loadPnl(d);
+      loadKlines(d);
+    } catch(e) {}
+  }
+
+  async function loadTrainStatus() {
+    const symbol = (getEl('symbolInput').value || '').trim().toUpperCase();
+    if (!symbol) return;
+    const sel = getEl('modelSelect');
+    const model = sel && sel.value ? String(sel.value) : 'heuristic';
+    const now = Date.now();
+    const lastAt = Number(window.__obTrainLastAt || 0);
+    if (now - lastAt < 3000) return;
+    window.__obTrainLastAt = now;
+    try {
+      const r = await fetchJson(`/api/model/status?model=${encodeURIComponent(model)}&symbol=${encodeURIComponent(symbol)}`, null, 8000);
+      const j = r && r.json ? r.json : null;
+      if (!r || !r.ok || !(j && j.ok)) throw new Error('status_failed');
+      renderTrain(j && j.data ? j.data : null);
+      loadTrainCurve();
+    } catch (e) {
+      renderTrain(null);
+    }
+  }
+
+  async function loadTrainCurve() {
+    const symbol = (getEl('symbolInput').value || '').trim().toUpperCase();
+    if (!symbol) return;
+    const sel = getEl('modelSelect');
+    const model = sel && sel.value ? String(sel.value) : 'heuristic';
+    const now = Date.now();
+    const lastAt = Number(window.__obTrainCurveLastAt || 0);
+    if (now - lastAt < 5000) return;
+    window.__obTrainCurveLastAt = now;
+    try {
+      const r = await fetchJson(`/api/model/metrics-history?model=${encodeURIComponent(model)}&symbol=${encodeURIComponent(symbol)}&limit=400`, null, 8000);
+      const j = r && r.json ? r.json : null;
+      const pts = j && j.ok && j.data && Array.isArray(j.data.points) ? j.data.points : [];
+      const lossSeries = pts
+        .filter(p => p && Number.isFinite(p.ts) && p.trainLoss != null && Number.isFinite(Number(p.trainLoss)))
+        .map(p => ({ x: Number(p.ts), y: Number(p.trainLoss) }))
+        .slice(-400);
+      const accSeries = pts
+        .filter(p => p && Number.isFinite(p.ts) && p.valAcc != null && Number.isFinite(Number(p.valAcc)))
+        .map(p => ({ x: Number(p.ts), y: Number(p.valAcc) }))
+        .slice(-400);
+      drawLineChart('trainCurve', lossSeries, '#f59e0b');
+      drawLineChart('trainCurveAcc', accSeries, '#3b82f6');
+    } catch (e) {
+      drawLineChart('trainCurve', [], '#f59e0b');
+      drawLineChart('trainCurveAcc', [], '#3b82f6');
+    }
+  }
+
+  const findFutureMid = (sorted, targetTs, tolMs) => {
+    const tol = Number.isFinite(tolMs) ? Math.max(0, tolMs) : 0;
+    let lo = 0, hi = sorted.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if ((sorted[mid].ts || 0) < targetTs) lo = mid + 1;
+      else hi = mid;
+    }
+    let cand = sorted[lo];
+    if (lo > 0) {
+      const a = sorted[lo - 1];
+      if (Math.abs((a.ts || 0) - targetTs) <= Math.abs((cand.ts || 0) - targetTs)) cand = a;
+    }
+    if (!cand || cand.mid == null) return null;
+    if (tol > 0 && Math.abs((cand.ts || 0) - targetTs) > tol) return null;
+    return Number(cand.mid);
+  };
+
+  async function loadPnl(features) {
+    const symbol = (getEl('symbolInput').value || '').trim().toUpperCase();
+    if (!symbol) return;
+    const sel = getEl('modelSelect');
+    const model = sel && sel.value ? String(sel.value) : 'heuristic';
+    const list = Array.isArray(features) ? features : (Array.isArray(window.__obLastFeatures) ? window.__obLastFeatures : []);
+    const feats = list.slice(-240);
+    if (feats.length < 30) { renderPnl({ model, n: 0 }); return; }
+
+    const now = Date.now();
+    const lastAt = Number(window.__obPnlLastAt || 0);
+    if (now - lastAt < 5000) return;
+    window.__obPnlLastAt = now;
+
+    try {
+      const r = await fetchJson('/api/model/predict-series', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model, symbol, features: feats })
+      }, 12000);
+      const j = r && r.json ? r.json : null;
+      if (!r || !r.ok || !(j && j.ok)) throw new Error('pnl_predict_series_failed');
+      const d = j && j.data ? j.data : null;
+      const series = d && Array.isArray(d.series) ? d.series : [];
+      const horizonMs = d && d.horizonMs != null ? Number(d.horizonMs) : 5000;
+      const targetScale = d && d.targetScale != null ? Number(d.targetScale) : (d && d.targetScale === 0 ? 0 : null);
+
+      const sorted = feats.slice().filter(x => x && Number.isFinite(x.ts) && Number.isFinite(x.mid) && x.mid > 0).sort((a, b) => a.ts - b.ts);
+      const tol = Math.max(600, Math.min(3000, Math.floor(horizonMs * 0.25)));
+
+      let cum = 0;
+      let peak = 0;
+      let mdd = 0;
+      let n = 0;
+      let hit = 0;
+      for (const it of series) {
+        const ts0 = Number(it && it.ts);
+        const mid0 = Number(it && it.mid);
+        const targetTs = Number(it && it.targetTs);
+        const y = Number(it && it.y);
+        if (!Number.isFinite(ts0) || !Number.isFinite(mid0) || mid0 <= 0) continue;
+        if (!Number.isFinite(targetTs)) continue;
+        if (!Number.isFinite(y)) continue;
+        const fut = findFutureMid(sorted, targetTs, tol);
+        if (!Number.isFinite(fut) || fut <= 0) continue;
+        const ret = (fut - mid0) / mid0;
+        const side = y >= 0 ? 1 : -1;
+        const strat = side * ret;
+        cum += strat;
+        peak = Math.max(peak, cum);
+        mdd = Math.min(mdd, cum - peak);
+        n += 1;
+        if (strat >= 0) hit += 1;
+      }
+      const avg = n ? (cum / n) : 0;
+      const hitRate = n ? (hit / n) : 0;
+
+      renderPnl({ model: d && d.model ? d.model : model, horizonMs, targetScale, n, cumRet: cum, avgRet: avg, hitRate, maxDrawdown: Math.abs(mdd) });
+    } catch (e) {
+      renderPnl({ model, n: 0 });
+    }
+  }
+
+  async function loadModels() {
+    try {
+      const r = await fetchJson('/api/model/list', null, 6000);
+      const j = r && r.json ? r.json : null;
+      if (!r || !r.ok || !(j && j.ok)) throw new Error('models_failed');
+      const list = Array.isArray(j && j.data) ? j.data : [];
+      const sel = getEl('modelSelect');
+      if (!sel) return;
+      const cur = String(sel.value || '');
+      sel.innerHTML = list.map(m => `<option value="${String(m.id)}">${String(m.name || m.id)}</option>`).join('');
+      const prefer = list.some(x => String(x.id) === 'nn_mlp_v2') ? 'nn_mlp_v2' : (list.some(x => String(x.id) === 'nn_mlp_v1') ? 'nn_mlp_v1' : null);
+      const want = cur && list.some(x => String(x.id) === cur) ? cur : (prefer || (list[0] && list[0].id ? String(list[0].id) : 'heuristic'));
+      sel.value = want;
+    } catch (e) {}
+  }
+
+  async function loadPredict(features) {
+    const symbol = (getEl('symbolInput').value || '').trim().toUpperCase();
+    if (!symbol) return;
+    const sel = getEl('modelSelect');
+    const model = sel && sel.value ? String(sel.value) : 'heuristic';
+    const list = Array.isArray(features) ? features : (Array.isArray(window.__obLastFeatures) ? window.__obLastFeatures : []);
+    if (!list.length) return;
+    try {
+      const r = await fetchJson('/api/model/predict', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model, symbol, features: list })
+      }, 8000);
+      const j = r && r.json ? r.json : null;
+      if (!r || !r.ok || !(j && j.ok)) throw new Error('predict_failed');
+      renderPred(j && j.data ? j.data : null);
+      const p = j && j.data ? j.data : null;
+      const lastFeat = list.length ? (list[list.length - 1] || null) : null;
+      updatePaperTrading(symbol, model, p, lastFeat);
+    } catch (e) {}
+  }
+
+  async function syncTrainToggle() {
+    const el = getEl('trainToggle');
+    if (!el) return;
+    try {
+      const r = await fetchJson('/api/orderbook/train-config', null, 6000);
+      const j = r && r.json ? r.json : null;
+      if (r && r.ok && j && j.ok && j.data && typeof j.data.trainEnabled === 'boolean') {
+        el.checked = !!j.data.trainEnabled;
+      }
+    } catch (e) {}
+  }
+
+  async function setTrainToggle(next) {
+    try {
+      await fetchJson('/api/orderbook/train-config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ trainEnabled: !!next })
+      }, 6000);
+    } catch (e) {}
+  }
+
+  async function importModelWeights() {
+    const txt = prompt('粘贴 /api/model/export 返回的 JSON（或其 data 字段）');
+    if (!txt) return;
+    let j = null;
+    try { j = JSON.parse(txt); } catch (e) { j = null; }
+    if (!j) return;
+    const payload = j && j.data ? { data: j.data } : { data: j };
+    try {
+      await fetchJson('/api/model/import', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      }, 12000);
+      loadTrainStatus();
+    } catch (e) {}
+  }
+
+  const renderKlineCanvas = (canvasId, klines) => {
+    const canvas = getEl(canvasId);
+    if (!canvas || typeof window.drawCandles !== 'function') return;
+    const list = Array.isArray(klines) ? klines : [];
+    window.drawCandles(canvas, list.slice(-60));
+  };
+
+  async function loadKlines(features) {
+    const symbol = (getEl('symbolInput').value || '').trim().toUpperCase();
+    if (!symbol) return;
+    const now = Date.now();
+    const lastAt = Number(window.__obKlineLastAt || 0);
+    if (now - lastAt < 5000) return;
+    window.__obKlineLastAt = now;
+
+    const sel = getEl('modelSelect');
+    const model = sel && sel.value ? String(sel.value) : 'heuristic';
+    const list = Array.isArray(features) ? features : (Array.isArray(window.__obLastFeatures) ? window.__obLastFeatures : []);
+    const feats = list.slice(-120);
+    if (!feats.length) return;
+
+    const metaEl = getEl('klineMeta');
+    try {
+      const interval = '1m';
+      const [rActual, rPred] = await Promise.all([
+        fetchJson(`/api/indicator?symbol=${encodeURIComponent(symbol)}&interval=${encodeURIComponent(interval)}&limit=120`, null, 12000),
+        fetchJson('/api/model/predict-series', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model, symbol, features: feats })
+        }, 12000)
+      ]);
+
+      const jA = rActual && rActual.json ? rActual.json : null;
+      const actualK = (jA && Array.isArray(jA.klines)) ? jA.klines : (jA && jA.data && Array.isArray(jA.data.klines) ? jA.data.klines : []);
+      renderKlineCanvas('klineActual', actualK);
+
+      const jP = rPred && rPred.json ? rPred.json : null;
+      const pData = jP && jP.ok && jP.data ? jP.data : null;
+      const predK = pData && Array.isArray(pData.predKlines) ? pData.predKlines : [];
+      renderKlineCanvas('klinePred', predK);
+
+      if (metaEl) {
+        const hz = pData && pData.horizonMs != null ? `${String(pData.horizonMs)}ms` : '-';
+        metaEl.textContent = `实际 ${interval} · 预测 horizon ${hz}`;
+      }
+    } catch (e) {
+      if (metaEl) metaEl.textContent = '';
+    }
+  }
+  function start() {
+    stop();
+    const symbol = (getEl('symbolInput').value || '').trim();
+    if (!symbol) return;
+    const sampleMs = Number(getEl('sampleMs').value || '300');
+    const pollMs = Number.isFinite(sampleMs) ? Math.max(250, Math.min(5000, sampleMs)) : 1500;
+    loadSnapshot();
+    loadFeatures();
+    window.__obTimer = setInterval(() => { loadSnapshot(); loadFeatures(); }, pollMs);
+  }
+  function stop() {
+    if (window.__obTimer) { clearInterval(window.__obTimer); window.__obTimer = null; }
+  }
+  const btn = getEl('refreshBtn');
+  if (btn) btn.addEventListener('click', (e)=>{ e.preventDefault(); start(); });
+  const trainToggle = getEl('trainToggle');
+  if (trainToggle) {
+    trainToggle.addEventListener('change', () => { setTrainToggle(!!trainToggle.checked); });
+  }
+  const importBtn = getEl('importModelBtn');
+  if (importBtn) importBtn.addEventListener('click', (e) => { e.preventDefault(); importModelWeights(); });
+  const symEl = getEl('symbolInput');
+  if (symEl) {
+    symEl.addEventListener('input', () => { start(); });
+    symEl.addEventListener('change', () => { start(); });
+  }
+  ['windowMs','sampleMs','depthSelect','modelSelect'].forEach(id=>{
+    const el = getEl(id);
+    if (el) el.addEventListener('change', ()=>{ start(); });
+  });
+
+  loadModels();
+  syncTrainToggle();
+})();
+</script>
+</body>
+</html>

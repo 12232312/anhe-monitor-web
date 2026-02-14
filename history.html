@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>历史数据 - Binance Monitor</title>
+<link rel="icon" type="image/x-icon" href="favicon.ico">
+<link rel="stylesheet" href="style.css?v=1.1">
+</head>
+<body>
+
+<div class="container">
+  <nav class="navbar">
+    <div class="navbar-left">
+      <div class="brand">Sanhe Monitor (内测版|Q群：1072405130)</div>
+      <div class="status-badge">
+        <span>API: <span id="apiStatus" class="text-success">检测中</span></span>
+        <span style="border-left: 1px solid var(--border); padding-left: 8px;">更新: <span id="dataUpdateTime">-</span></span>
+      </div>
+    </div>
+    <div class="nav-links">
+      <a href="home.html" class="nav-link">首页</a>
+      <a href="index.html" class="nav-link">监控</a>
+      <a href="recommend.html" class="nav-link">推荐</a>
+      <a href="trinity.html" class="nav-link">三和</a>
+      <a href="tianhe.html" class="nav-link">天和</a>
+      <a href="filter.html" class="nav-link">过滤</a>
+      <a href="history.html" class="nav-link active">历史</a>
+      <a href="logs.html" class="nav-link">日志</a>
+      <a href="trades.html" class="nav-link">成交</a>
+      <a href="settings.html" class="nav-link">账户</a>
+    </div>
+  </nav>
+
+  <header class="mb-6">
+    <h1>历史数据</h1>
+    <p class="text-muted text-sm">查看过往的监控记录和信号表现</p>
+  </header>
+
+  <div class="card">
+    <div class="flex justify-between items-center mb-4">
+       <div class="flex gap-3 items-center" style="flex-wrap: wrap;">
+         <span class="text-sm text-muted">天和</span>
+         <input id="tianheSymbol" type="text" class="search-input" placeholder="交易对(可选)" style="width: 160px" />
+         <select id="tianheInterval" class="form-input w-auto">
+           <option value="">全部周期</option>
+           <option value="3m">3m</option>
+           <option value="30m">30m</option>
+           <option value="1d">1d</option>
+         </select>
+         <input id="tianheWindow" type="number" min="1" max="43200" step="1" class="search-input" placeholder="窗口(分钟,可选)" style="width: 160px" />
+         <input id="tianheLimit" type="number" min="1" max="5000" step="1" class="search-input" value="200" style="width: 120px" />
+         <button id="tianheRefresh" class="btn primary btn-sm">刷新</button>
+         <span id="tianheMsg" class="text-xs text-muted"></span>
+       </div>
+    </div>
+
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th>扫描时间</th>
+            <th>周期</th>
+            <th>交易对</th>
+            <th>比值</th>
+            <th>合约(100K)</th>
+            <th>现货(100K)</th>
+          </tr>
+        </thead>
+        <tbody id="tianheHistoryBody">
+          <tr>
+            <td colspan="6" class="text-center p-8 text-muted">加载中...</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script src="common.js"></script>
+<script>
+(() => {
+  const getEl = (id) => document.getElementById(id);
+  const setText = (id, text) => {
+    const el = getEl(id);
+    if (!el) return;
+    el.textContent = text == null ? '' : String(text);
+  };
+
+  const fmtTime = (ts) => {
+    const n = typeof ts === 'number' ? ts : (ts != null ? Number(ts) : NaN);
+    if (!Number.isFinite(n) || n <= 0) return '-';
+    const d = new Date(n);
+    const pad = (x) => String(x).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  };
+
+  const getQuery = () => {
+    const symbol = (getEl('tianheSymbol') && getEl('tianheSymbol').value || '').trim();
+    const interval = (getEl('tianheInterval') && getEl('tianheInterval').value || '').trim();
+    const windowRaw = getEl('tianheWindow') ? Number(getEl('tianheWindow').value) : NaN;
+    const limitRaw = getEl('tianheLimit') ? Number(getEl('tianheLimit').value) : 200;
+    const limit = Number.isFinite(limitRaw) ? Math.max(1, Math.min(5000, Math.floor(limitRaw))) : 200;
+    const windowMinutes = Number.isFinite(windowRaw) ? Math.max(1, Math.min(43200, Math.floor(windowRaw))) : null;
+    return { symbol, interval, windowMinutes, limit };
+  };
+
+  const render = (rows) => {
+    const body = getEl('tianheHistoryBody');
+    if (!body) return;
+    const list = Array.isArray(rows) ? rows : [];
+    body.innerHTML = '';
+    if (!list.length) {
+      const tr = document.createElement('tr');
+      tr.innerHTML = '<td colspan="6" class="text-center p-8 text-muted">暂无历史记录</td>';
+      body.appendChild(tr);
+      return;
+    }
+
+    list.forEach((it) => {
+      const tr = document.createElement('tr');
+      const ratio = typeof it.ratio === 'number' ? it.ratio : (it.ratio != null ? Number(it.ratio) : NaN);
+      const ratioText = Number.isFinite(ratio) ? ratio.toFixed(2) : '-';
+      const fv = it && it.futuresQuoteVolume != null ? it.futuresQuoteVolume : null;
+      const sv = it && it.spotQuoteVolume != null ? it.spotQuoteVolume : null;
+      tr.innerHTML = `
+        <td>${fmtTime(it && it.scanAt)}</td>
+        <td class="text-muted">${it && it.interval ? String(it.interval) : '-'}</td>
+        <td class="text-main">${it && it.symbol ? String(it.symbol) : '-'}</td>
+        <td>${ratioText}</td>
+        <td>${window.volFmt ? window.volFmt(fv) : (fv == null ? '-' : String(fv))}</td>
+        <td>${window.volFmt ? window.volFmt(sv) : (sv == null ? '-' : String(sv))}</td>
+      `;
+      body.appendChild(tr);
+    });
+  };
+
+  let timer = null;
+  let lastKey = '';
+
+  const load = async () => {
+    const q = getQuery();
+    const params = new URLSearchParams();
+    params.set('limit', String(q.limit));
+    if (q.symbol) params.set('symbol', q.symbol);
+    if (q.interval) params.set('interval', q.interval);
+    if (q.windowMinutes != null) params.set('windowMinutes', String(q.windowMinutes));
+    const key = params.toString();
+    lastKey = key;
+    setText('tianheMsg', '加载中...');
+    try {
+      const r = await fetch('/api/tianhe/history?' + key, { cache: 'no-store' });
+      const j = await r.json();
+      const data = j && j.data ? j.data : [];
+      render(data);
+      setText('tianheMsg', `共 ${Array.isArray(data) ? data.length : 0} 条`);
+      if (window.setDataUpdateTimeNow) window.setDataUpdateTimeNow();
+    } catch (e) {
+      setText('tianheMsg', '加载失败');
+    }
+  };
+
+  const start = () => {
+    if (timer) return;
+    timer = setInterval(() => {
+      const q = getQuery();
+      const params = new URLSearchParams();
+      params.set('limit', String(q.limit));
+      if (q.symbol) params.set('symbol', q.symbol);
+      if (q.interval) params.set('interval', q.interval);
+      if (q.windowMinutes != null) params.set('windowMinutes', String(q.windowMinutes));
+      if (params.toString() !== lastKey) return;
+      load();
+    }, 5000);
+  };
+
+  const btn = getEl('tianheRefresh');
+  if (btn) btn.addEventListener('click', (e) => { e.preventDefault(); load(); });
+  ['tianheSymbol', 'tianheInterval', 'tianheWindow', 'tianheLimit'].forEach((id) => {
+    const el = getEl(id);
+    if (!el) return;
+    el.addEventListener('change', () => load());
+  });
+
+  load();
+  start();
+})();
+</script>
+</body>
+</html>

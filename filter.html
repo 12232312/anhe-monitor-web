@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>过滤器 - Binance Monitor</title>
+<link rel="icon" type="image/x-icon" href="favicon.ico">
+<link rel="stylesheet" href="style.css?v=1.2">
+</head>
+<body>
+
+<div class="container">
+  <nav class="navbar">
+    <div class="navbar-left">
+      <div class="brand">Sanhe Monitor (内测版|Q群：1072405130)</div>
+      <div class="status-badge">
+        <span>API: <span id="apiStatus" class="text-success">检测中</span></span>
+        <span style="border-left: 1px solid var(--border); padding-left: 8px;">更新: <span id="dataUpdateTime">-</span></span>
+      </div>
+    </div>
+    <div class="nav-links">
+      <a href="home.html" class="nav-link">首页</a>
+      <a href="index.html" class="nav-link">监控</a>
+      <a href="recommend.html" class="nav-link">推荐</a>
+      <a href="trinity.html" class="nav-link">三和</a>
+      <a href="tianhe.html" class="nav-link">天和</a>
+      <a href="filter.html" class="nav-link active">过滤</a>
+      <a href="history.html" class="nav-link">历史</a>
+      <a href="logs.html" class="nav-link">日志</a>
+      <a href="trades.html" class="nav-link">成交</a>
+      <a href="settings.html" class="nav-link">账户</a>
+    </div>
+  </nav>
+
+  <header class="mb-6">
+    <div class="flex items-center gap-4">
+      <h1>天和过滤器</h1>
+      <div id="filterToggle" class="flex items-center gap-2 cursor-pointer text-muted text-sm select-none" style="display: none;">
+        <span>显示筛选参数</span>
+      </div>
+    </div>
+    <p class="text-muted text-sm">基于 RSI14 / MFI14 阈值筛选交易对，并支持保存默认参数</p>
+  </header>
+
+  <div class="flex flex-col gap-4 mb-6">
+    <div class="p-4" id="filterPanel">
+      <div class="filter-controls" id="filterControls">
+        
+        <!-- Row 1: Direction, Max Symbols, RSI & MFI -->
+        <div class="filter-row">
+          <div class="filter-col">
+            <label class="filter-label">方向</label>
+            <select id="direction" class="form-input filter-input-sm">
+              <option value="both">上下都看</option>
+              <option value="upper">超买 (RSI/MFI > 上限)</option>
+              <option value="lower">超卖 (RSI/MFI < 下限)</option>
+            </select>
+          </div>
+          <div class="filter-col">
+            <label class="filter-label">最大数量</label>
+            <input id="maxSymbols" type="number" step="1" min="10" max="300" class="form-input filter-input-sm">
+          </div>
+          <div class="filter-col">
+            <label class="filter-label">RSI (14)</label>
+            <div class="filter-range-inputs">
+              <input id="rsiLower" type="number" class="filter-input-xs" placeholder="Min">
+              <span class="text-muted text-xs">-</span>
+              <input id="rsiUpper" type="number" class="filter-input-xs" placeholder="Max">
+            </div>
+          </div>
+          <div class="filter-col">
+            <label class="filter-label">MFI (14)</label>
+            <div class="filter-range-inputs">
+              <input id="mfiLower" type="number" class="filter-input-xs" placeholder="Min">
+              <span class="text-muted text-xs">-</span>
+              <input id="mfiUpper" type="number" class="filter-input-xs" placeholder="Max">
+            </div>
+          </div>
+        </div>
+
+        <!-- Row 3: Intervals -->
+        <div>
+          <label class="filter-label">周期</label>
+          <div class="filter-intervals" id="intervals">
+            <label class="tag-checkbox">
+              <input type="checkbox" value="5m"> 5m
+            </label>
+            <label class="tag-checkbox">
+              <input type="checkbox" value="15m"> 15m
+            </label>
+            <label class="tag-checkbox">
+              <input type="checkbox" value="30m"> 30m
+            </label>
+            <label class="tag-checkbox">
+              <input type="checkbox" value="1h"> 1h
+            </label>
+            <label class="tag-checkbox">
+              <input type="checkbox" value="4h"> 4h
+            </label>
+            <label class="tag-checkbox">
+              <input type="checkbox" value="1d"> 1d
+            </label>
+          </div>
+        </div>
+
+        <!-- Row 4: Actions -->
+        <div class="filter-actions">
+          <button id="runBtn" class="btn primary btn-sm">执行筛选</button>
+          <button id="saveBtn" class="btn btn-sm">保存默认</button>
+          <span id="msg" class="text-xs text-muted ml-auto"></span>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="flex items-center justify-between mb-4 px-2">
+        <div class="flex items-center gap-4">
+          <h2>结果</h2>
+          <span id="refreshCountdown" class="text-xs text-muted" style="display:none"></span>
+        </div>
+        <div class="text-xs text-muted">总匹配数: <span id="matchCount">-</span></div>
+      </div>
+      <div id="resultsContainer" class="results-grid-wrapper">
+        <div class="text-muted p-4">尚未执行筛选</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="common.js?v=1.1"></script>
+<script src="filter.js?v=2.2"></script>
+</body>
+</html>

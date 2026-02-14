@@ -1,0 +1,841 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>详情 - Binance Monitor</title>
+  <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <link rel="stylesheet" href="style.css?v=1.1">
+  <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+  <style>
+    .container.wide { max-width: 98vw; }
+
+    .detail-header { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; margin-bottom: 16px; }
+    .detail-title h1 { margin: 0; }
+    .detail-title p { margin: 6px 0 0 0; }
+
+    .detail-toolbar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom: 16px; }
+    .detail-toolbar label { color: var(--text-muted); font-size: 0.85rem; }
+    .detail-toolbar .form-input { width: auto; }
+    
+
+    .ticker-bar {
+      display:flex;
+      gap: 18px;
+      align-items: center;
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--bg-surface);
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .ticker-item { display:flex; flex-direction:column; gap:2px; }
+    .ticker-label { color: var(--text-muted); font-size: 0.75rem; }
+    .ticker-value { font-size: 1.05rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+    .detail-layout { display:grid; grid-template-columns: 3fr 1.25fr; gap: 16px; }
+    @media (max-width: 1100px) { .detail-layout { grid-template-columns: 1fr; } }
+
+    .chart-stack { display:flex; flex-direction:column; gap: 0; }
+    .chart-box {
+      position: relative;
+      background: var(--bg-body);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .chart-main { height: 520px; border-bottom-left-radius: 0; border-bottom-right-radius: 0; border-bottom: none; }
+    .chart-sub { height: 160px; border-radius: 0; border-top: 1px solid var(--border); border-bottom: none; }
+    .chart-sub:last-child { border-bottom: 1px solid var(--border); border-bottom-left-radius: var(--radius); border-bottom-right-radius: var(--radius); }
+    .chart-sub.hidden { display:none !important; }
+
+    .vpvr-canvas { position:absolute; left:0; top:0; pointer-events:none; z-index:3; }
+
+    .right-col { display:flex; flex-direction:column; gap: 16px; }
+    .kv { display:flex; justify-content:space-between; gap: 12px; font-size: 0.9rem; }
+    .kv .k { color: var(--text-muted); }
+    .kv .v { font-variant-numeric: tabular-nums; }
+    .chip-grid { display:grid; grid-template-columns: 1fr; gap: 10px; margin-top: 12px; }
+    .chip {
+      background: var(--bg-body);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+    }
+    .chip .t { color: var(--text-muted); font-size: 0.75rem; }
+    .chip .vals { margin-top: 8px; display:flex; gap: 10px; flex-wrap: wrap; font-size: 0.9rem; }
+    .chip .vals span { font-variant-numeric: tabular-nums; }
+
+    .news-list { max-height: 640px; overflow-y:auto; }
+    .news-item { border-left: 2px solid var(--border); padding-left: 14px; margin: 14px 0; position: relative; }
+    .news-item::before { content:''; position:absolute; left: -5px; top: 3px; width: 8px; height: 8px; border-radius: 50%; background: rgba(var(--primary-rgb), 0.9); }
+    .news-meta { display:flex; justify-content:space-between; gap: 10px; color: var(--text-muted); font-size: 0.75rem; }
+    .news-title { margin-top: 6px; font-weight: 700; }
+    .news-title a { color: var(--text-main); }
+    .news-body { margin-top: 6px; color: var(--text-main); font-size: 0.85rem; line-height: 1.6; }
+    .news-body.collapsed { display:-webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow:hidden; }
+    .news-toggle { margin-top: 6px; display:inline-block; color: rgba(96,165,250,0.9); font-size: 0.8rem; cursor: pointer; user-select:none; }
+  </style>
+</head>
+<body>
+
+<div class="container wide">
+  <nav class="navbar">
+    <div class="navbar-left">
+      <div class="brand">Sanhe Monitor (内测版|Q群：1072405130)</div>
+      <div class="status-badge">
+        <span>API: <span id="apiStatus" class="text-success">检测中</span></span>
+        <span style="border-left: 1px solid var(--border); padding-left: 8px;">更新: <span id="dataUpdateTime">-</span></span>
+      </div>
+    </div>
+    <div class="nav-links">
+      <a href="home.html" class="nav-link">首页</a>
+      <a href="index.html" class="nav-link">监控</a>
+      <a href="recommend.html" class="nav-link">推荐</a>
+      <a href="trinity.html" class="nav-link">三和</a>
+      <a href="tianhe.html" class="nav-link">天和</a>
+      <a href="filter.html" class="nav-link">过滤</a>
+      <a href="history.html" class="nav-link">历史</a>
+      <a href="logs.html" class="nav-link">日志</a>
+      <a href="trades.html" class="nav-link">成交</a>
+      <a href="settings.html" class="nav-link">账户</a>
+    </div>
+  </nav>
+
+  <div class="detail-header">
+    <div class="detail-title">
+      <h1 id="pageTitle">详情</h1>
+      <p class="text-muted text-sm" id="pageSub">K线 + 指标 + 量能结构（与主题一致的详情页布局）</p>
+    </div>
+    <div class="flex gap-2 items-center">
+      <span class="badge text-xs" id="detailStatus">加载中</span>
+    </div>
+  </div>
+
+  <div class="ticker-bar">
+    <div class="ticker-item">
+      <span class="ticker-label">当前价格</span>
+      <span class="ticker-value" id="statPrice">-</span>
+    </div>
+    <div class="ticker-item">
+      <span class="ticker-label">涨跌幅(24h)</span>
+      <span class="ticker-value" id="statChange">-</span>
+    </div>
+    <div class="ticker-item">
+      <span class="ticker-label">量比</span>
+      <span class="ticker-value" id="statVolRatio">-</span>
+    </div>
+    <div class="ticker-item">
+      <span class="ticker-label">RSI14 / MFI14</span>
+      <span class="ticker-value" id="statRsiMfi">-</span>
+    </div>
+    <div class="ticker-item">
+      <span class="ticker-label">最后K线时间</span>
+      <span class="ticker-value" id="statLastTime" style="font-size:0.95rem; font-weight:600; color: var(--text-muted)">-</span>
+    </div>
+  </div>
+
+  <div class="detail-toolbar">
+    <label>交易对</label>
+    <input id="symbolInput" class="form-input" placeholder="BTCUSDT" style="width: 140px;" />
+    <label>间隔</label>
+    <select id="intervalSelect" class="form-input">
+      <option value="1m">1m</option>
+      <option value="3m">3m</option>
+      <option value="5m">5m</option>
+      <option value="15m">15m</option>
+      <option value="30m">30m</option>
+      <option value="1h">1h</option>
+      <option value="4h">4h</option>
+      <option value="1d">1d</option>
+    </select>
+    <button id="applyBtn" class="btn btn-sm primary">应用</button>
+    <span class="w-px bg-border" style="height: 20px;"></span>
+    <label class="flex items-center gap-2"><input id="toggleVpvr" type="checkbox" checked /> VPVR</label>
+    <label class="flex items-center gap-2"><input id="toggleFsr" type="checkbox" checked /> 合约/现货量比</label>
+    <label class="flex items-center gap-2"><input id="toggleRsi" type="checkbox" /> RSI</label>
+    <label class="flex items-center gap-2"><input id="toggleMfi" type="checkbox" /> MFI</label>
+    <label class="flex items-center gap-2"><input id="followLatest" type="checkbox" /> 跟随最新</label>
+  </div>
+
+  <div class="detail-layout">
+    <div class="left-col">
+      <div class="chart-stack">
+        <div id="chartMain" class="chart-box chart-main">
+          <canvas id="vpvrCanvas" class="vpvr-canvas"></canvas>
+        </div>
+        <div id="chartVol" class="chart-box chart-sub"></div>
+        <div id="chartFsr" class="chart-box chart-sub"></div>
+        <div id="chartRsi" class="chart-box chart-sub hidden"></div>
+        <div id="chartMfi" class="chart-box chart-sub hidden"></div>
+      </div>
+    </div>
+
+    <div class="right-col">
+      <div class="card">
+        <h2 style="margin-top:0">数据信息</h2>
+        <div class="kv"><span class="k">交易对</span><span class="v" id="infoSymbol">-</span></div>
+        <div class="kv"><span class="k">周期</span><span class="v" id="infoInterval">-</span></div>
+        <div class="kv"><span class="k">K线数量</span><span class="v" id="infoCount">-</span></div>
+        <div class="chip-grid">
+          <div class="chip">
+            <div class="t">24h成交额 / 涨跌幅 / 量比</div>
+            <div class="vals">
+              <span id="chipQuoteVol">成交额 -</span>
+              <span id="chipChange">涨跌 -</span>
+              <span id="chipVolRatio">量比 -</span>
+            </div>
+          </div>
+          <div class="chip">
+            <div class="t">指标</div>
+            <div class="vals">
+              <span id="chipRsi">RSI -</span>
+              <span id="chipMfi">MFI -</span>
+              <span id="chipFsr">FSR -</span>
+            </div>
+          </div>
+        </div>
+        <div class="text-muted text-xs" style="margin-top: 12px;">提示：从“监控”页面的浮层可直接跳转到本页。</div>
+      </div>
+
+      <div class="card">
+        <h2 style="margin-top:0">消息面 (CryptoCompare)</h2>
+        <div class="news-list" id="newsList">
+          <div class="text-muted text-sm">加载中...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="common.js"></script>
+<script>
+  (function () {
+    const qs = (k) => {
+      try {
+        const u = new URL(location.href);
+        return u.searchParams.get(k) || '';
+      } catch (e) {
+        return '';
+      }
+    };
+
+    const state = {
+      charts: {
+        main: null,
+        vol: null,
+        fsr: null,
+        rsi: null,
+        mfi: null
+      },
+      series: {
+        candle: null,
+        vol: null,
+        fsr: null,
+        rsi: null,
+        mfi: null
+      },
+      syncCharts: [],
+      lastIndicator: null,
+      lastSpotKlines: null,
+      vpvr: {
+        enabled: true,
+        raf: null,
+        cache: null,
+        version: 0
+      },
+      timers: {
+        refresh: null
+      }
+    };
+
+    const el = (id) => document.getElementById(id);
+
+    const setStatus = (text, cls) => {
+      const s = el('detailStatus');
+      if (!s) return;
+      s.textContent = text;
+      if (cls) s.className = 'badge text-xs ' + cls;
+    };
+
+    const toTime = (ms) => Math.floor(Number(ms) / 1000);
+
+    const fmtNum = (n, d) => {
+      if (typeof window.fmt === 'function') return window.fmt(n, d);
+      const x = Number(n);
+      if (!Number.isFinite(x)) return '-';
+      const digits = typeof d === 'number' ? d : 2;
+      return x.toFixed(digits);
+    };
+
+    const volHuman = (n) => {
+      if (typeof window.volFmt === 'function') return window.volFmt(n);
+      const x = Number(n);
+      if (!Number.isFinite(x)) return '-';
+      if (x >= 1e8) return (x / 1e8).toFixed(2) + '亿';
+      if (x >= 1e4) return (x / 1e4).toFixed(2) + '万';
+      return x.toFixed(0);
+    };
+
+    const chartOptions = {
+      layout: {
+        background: { type: 'solid', color: getComputedStyle(document.documentElement).getPropertyValue('--bg-body').trim() || '#0a0a0a' },
+        textColor: getComputedStyle(document.documentElement).getPropertyValue('--text-main').trim() || '#ededed'
+      },
+      grid: {
+        vertLines: { color: getComputedStyle(document.documentElement).getPropertyValue('--border').trim() || '#333' },
+        horzLines: { color: getComputedStyle(document.documentElement).getPropertyValue('--border').trim() || '#333' }
+      },
+      crosshair: { mode: 0 },
+      timeScale: { borderColor: getComputedStyle(document.documentElement).getPropertyValue('--border').trim() || '#333', rightBarStaysOnScroll: false },
+      rightPriceScale: { borderColor: getComputedStyle(document.documentElement).getPropertyValue('--border').trim() || '#333' },
+      handleScroll: { mouseWheel: false, pressedMouseMove: true },
+      handleScale: { mouseWheel: true, pinch: true, axisPressedMouseMove: true }
+    };
+
+    const createChart = (id) => {
+      const node = el(id);
+      if (!node) return null;
+      node.innerHTML = id === 'chartMain' ? '<canvas id="vpvrCanvas" class="vpvr-canvas"></canvas>' : '';
+      const c = LightweightCharts.createChart(node, chartOptions);
+      registerSync(c);
+      return c;
+    };
+
+    const getSeries = (chart) => {
+      if (!chart) return null;
+      if (chart === state.charts.main) return state.series.candle;
+      if (chart === state.charts.vol) return state.series.vol;
+      if (chart === state.charts.fsr) return state.series.fsr;
+      if (chart === state.charts.rsi) return state.series.rsi;
+      if (chart === state.charts.mfi) return state.series.mfi;
+      return null;
+    };
+
+    const registerSync = (chart) => {
+      if (!chart || typeof chart.timeScale !== 'function') return;
+      state.syncCharts.push(chart);
+
+      try {
+        chart.timeScale().subscribeVisibleTimeRangeChange((range) => {
+          if (!range) return;
+          state.syncCharts.forEach((oc) => {
+            if (oc === chart) return;
+            try { oc.timeScale().setVisibleRange(range); } catch (e) {}
+          });
+          scheduleVpvrDraw();
+        });
+      } catch (e) {}
+
+      try {
+        chart.subscribeCrosshairMove((param) => {
+          state.syncCharts.forEach((oc) => {
+            if (oc === chart) return;
+            if (!param || !param.time || param.point == null) {
+              try { oc.clearCrosshairPosition(); } catch (e) {}
+              return;
+            }
+            const s = getSeries(oc);
+            if (!s) return;
+            try { oc.setCrosshairPosition(NaN, param.time, s); } catch (e) {}
+          });
+        });
+      } catch (e) {}
+    };
+
+    const resizeVpvrCanvas = () => {
+      const host = el('chartMain');
+      const canvas = el('vpvrCanvas');
+      if (!host || !canvas) return;
+      const w = host.clientWidth;
+      const h = host.clientHeight;
+      const dpr = window.devicePixelRatio || 1;
+      canvas.style.width = w + 'px';
+      canvas.style.height = h + 'px';
+      canvas.width = Math.max(1, Math.floor(w * dpr));
+      canvas.height = Math.max(1, Math.floor(h * dpr));
+      scheduleVpvrDraw();
+    };
+
+    const clearVpvr = () => {
+      const canvas = el('vpvrCanvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    };
+
+    const scheduleVpvrDraw = () => {
+      if (!state.vpvr.enabled) {
+        clearVpvr();
+        return;
+      }
+      if (!state.charts.main || !state.series.candle) return;
+      if (state.vpvr.raf) cancelAnimationFrame(state.vpvr.raf);
+      state.vpvr.raf = requestAnimationFrame(drawVpvr);
+    };
+
+    const buildVpvrCache = (candles, volumes, from, to) => {
+      const volMap = new Map();
+      for (let i = 0; i < volumes.length; i++) volMap.set(volumes[i].time, Number(volumes[i].value) || 0);
+      const visible = candles.filter((c) => c.time >= from && c.time <= to);
+      if (!visible.length) return null;
+
+      let min = Infinity;
+      let max = -Infinity;
+      for (let i = 0; i < visible.length; i++) {
+        const c = visible[i];
+        if (c.low < min) min = c.low;
+        if (c.high > max) max = c.high;
+      }
+      if (!Number.isFinite(min) || !Number.isFinite(max) || max <= min) return null;
+
+      const binCount = 48;
+      const binSize = (max - min) / binCount;
+      const bins = new Array(binCount);
+      for (let i = 0; i < binCount; i++) {
+        const bottom = min + i * binSize;
+        bins[i] = { bottom, top: bottom + binSize, vol: 0 };
+      }
+
+      for (let i = 0; i < visible.length; i++) {
+        const c = visible[i];
+        const v = volMap.get(c.time) || 0;
+        if (v <= 0) continue;
+        const low = Math.min(c.low, c.high);
+        const high = Math.max(c.low, c.high);
+        const range = high - low;
+        if (range <= 0) continue;
+        let s = Math.floor((low - min) / binSize);
+        let e = Math.floor((high - min) / binSize);
+        if (s < 0) s = 0;
+        if (e >= binCount) e = binCount - 1;
+        for (let bi = s; bi <= e; bi++) {
+          const b = bins[bi];
+          const overlap = Math.max(0, Math.min(high, b.top) - Math.max(low, b.bottom));
+          if (overlap > 0) b.vol += v * (overlap / range);
+        }
+      }
+
+      let peak = 0;
+      for (let i = 0; i < bins.length; i++) if (bins[i].vol > peak) peak = bins[i].vol;
+      if (peak <= 0) return null;
+      return { bins, peak, from, to };
+    };
+
+    const drawVpvr = () => {
+      try {
+        if (!state.vpvr.enabled) {
+          clearVpvr();
+          return;
+        }
+        const canvas = el('vpvrCanvas');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        if (!state.lastIndicator || !state.lastIndicator.candles || !state.lastIndicator.volumes) return;
+        const candles = state.lastIndicator.candles;
+        const volumes = state.lastIndicator.volumes;
+        const range = state.charts.main && state.charts.main.timeScale ? state.charts.main.timeScale().getVisibleRange() : null;
+        if (!range) return;
+        const from = range.from;
+        const to = range.to;
+        const version = state.vpvr.version || 0;
+
+        const cache = state.vpvr.cache;
+        if (!cache || cache.version !== version || cache.from !== from || cache.to !== to) {
+          const next = buildVpvrCache(candles, volumes, from, to);
+          if (!next) return;
+          state.vpvr.cache = { version, from, to, bins: next.bins, peak: next.peak };
+        }
+
+        const use = state.vpvr.cache;
+        if (!use || !use.bins || !use.peak) return;
+
+        const host = el('chartMain');
+        const wCss = host ? host.clientWidth : 1;
+        const dpr = window.devicePixelRatio || 1;
+
+        ctx.save();
+        ctx.scale(dpr, dpr);
+        ctx.globalAlpha = 0.35;
+        ctx.fillStyle = 'rgba(96, 165, 250, 1)';
+
+        const maxBarWidth = wCss * 0.28;
+
+        for (let i = 0; i < use.bins.length; i++) {
+          const b = use.bins[i];
+          const y1 = state.series.candle.priceToCoordinate(b.top);
+          const y2 = state.series.candle.priceToCoordinate(b.bottom);
+          if (y1 == null || y2 == null) continue;
+          const yTop = Math.min(y1, y2);
+          const yBot = Math.max(y1, y2);
+          const bw = (b.vol / use.peak) * maxBarWidth;
+          const hh = Math.max(1, Math.floor(yBot - yTop - 1));
+          ctx.fillRect(0, Math.floor(yTop), Math.max(1, Math.floor(bw)), hh);
+        }
+
+        ctx.restore();
+      } catch (e) {}
+    };
+
+    const applyLayoutToggles = () => {
+      const showRsi = !!(el('toggleRsi') && el('toggleRsi').checked);
+      const showMfi = !!(el('toggleMfi') && el('toggleMfi').checked);
+      const showFsr = !!(el('toggleFsr') && el('toggleFsr').checked);
+      el('chartRsi').classList.toggle('hidden', !showRsi);
+      el('chartMfi').classList.toggle('hidden', !showMfi);
+      el('chartFsr').classList.toggle('hidden', !showFsr);
+    };
+
+    const initCharts = () => {
+      state.charts.main = createChart('chartMain');
+      state.series.candle = state.charts.main.addCandlestickSeries({ priceScaleId: 'right' });
+      state.charts.main.applyOptions({ rightPriceScale: { scaleMargins: { top: 0.12, bottom: 0.12 } } });
+
+      state.charts.vol = createChart('chartVol');
+      state.series.vol = state.charts.vol.addHistogramSeries({
+        priceFormat: { type: 'volume' },
+        priceScaleId: 'right',
+        color: 'rgba(96, 165, 250, 0.6)'
+      });
+
+      state.charts.fsr = createChart('chartFsr');
+      state.series.fsr = state.charts.fsr.addLineSeries({ color: 'rgba(56, 189, 248, 0.9)', lineWidth: 2 });
+
+      resizeVpvrCanvas();
+      window.addEventListener('resize', () => {
+        try {
+          state.charts.main && state.charts.main.resize(el('chartMain').clientWidth, el('chartMain').clientHeight);
+          state.charts.vol && state.charts.vol.resize(el('chartVol').clientWidth, el('chartVol').clientHeight);
+          state.charts.fsr && state.charts.fsr.resize(el('chartFsr').clientWidth, el('chartFsr').clientHeight);
+          if (state.charts.rsi) state.charts.rsi.resize(el('chartRsi').clientWidth, el('chartRsi').clientHeight);
+          if (state.charts.mfi) state.charts.mfi.resize(el('chartMfi').clientWidth, el('chartMfi').clientHeight);
+        } catch (e) {}
+        resizeVpvrCanvas();
+      });
+    };
+
+    const ensureIndicatorCharts = () => {
+      const showRsi = !!(el('toggleRsi') && el('toggleRsi').checked);
+      const showMfi = !!(el('toggleMfi') && el('toggleMfi').checked);
+
+      if (showRsi && !state.charts.rsi) {
+        state.charts.rsi = createChart('chartRsi');
+        state.series.rsi = state.charts.rsi.addLineSeries({ color: 'rgba(16, 185, 129, 0.9)', lineWidth: 2 });
+      }
+      if (!showRsi && state.charts.rsi) {
+        state.charts.rsi.remove();
+        state.charts.rsi = null;
+        state.series.rsi = null;
+        el('chartRsi').innerHTML = '';
+      }
+
+      if (showMfi && !state.charts.mfi) {
+        state.charts.mfi = createChart('chartMfi');
+        state.series.mfi = state.charts.mfi.addLineSeries({ color: 'rgba(245, 158, 11, 0.95)', lineWidth: 2 });
+      }
+      if (!showMfi && state.charts.mfi) {
+        state.charts.mfi.remove();
+        state.charts.mfi = null;
+        state.series.mfi = null;
+        el('chartMfi').innerHTML = '';
+      }
+    };
+
+    const loadRecentMeta = async (symbol, interval) => {
+      try {
+        const r = await fetch('/api/recent', { cache: 'no-store' });
+        const j = await r.json();
+        const data = j && j.data ? j.data : {};
+        const list = data && data[interval] ? data[interval] : [];
+        const hit = Array.isArray(list) ? list.find((it) => it && it.symbol === symbol) : null;
+        if (!hit) return;
+
+        const pc = Number(hit.priceChange);
+        const pcText = Number.isFinite(pc) ? (pc > 0 ? '+' : '') + fmtNum(pc, 2) + '%' : '-';
+        const vc = Number(hit.volumeChange);
+        const vcText = Number.isFinite(vc) ? fmtNum(vc, 2) + 'x' : '-';
+        const qv = Number(hit.quoteVolume);
+        const qvText = Number.isFinite(qv) ? volHuman(qv) : '-';
+        el('chipQuoteVol').textContent = '成交额 ' + qvText;
+        el('chipChange').textContent = '涨跌 ' + pcText;
+        el('chipVolRatio').textContent = '量比 ' + vcText;
+        el('statChange').textContent = pcText;
+        el('statVolRatio').textContent = vcText;
+
+        const changeCls = Number.isFinite(pc) ? (pc > 0 ? 'text-success' : pc < 0 ? 'text-danger' : 'text-muted') : 'text-muted';
+        el('statChange').className = 'ticker-value ' + changeCls;
+        const vrCls = Number.isFinite(vc) ? (vc >= 1 ? 'text-success' : 'text-danger') : 'text-muted';
+        el('statVolRatio').className = 'ticker-value ' + vrCls;
+      } catch (e) {}
+    };
+
+    const loadIndicator = async (symbol, interval, limit) => {
+      const url = `/api/indicator?symbol=${encodeURIComponent(symbol)}&interval=${encodeURIComponent(interval)}&limit=${encodeURIComponent(String(limit || 300))}`;
+      const r = await fetch(url, { cache: 'no-store' });
+      if (!r.ok) throw new Error('indicator_failed');
+      return r.json();
+    };
+
+    const loadSpotKlines = async (symbol, interval, limit) => {
+      const url = `/api/spot-klines?symbol=${encodeURIComponent(symbol)}&interval=${encodeURIComponent(interval)}&limit=${encodeURIComponent(String(limit || 300))}`;
+      const r = await fetch(url, { cache: 'no-store' });
+      if (!r.ok) throw new Error('spot_klines_failed');
+      const j = await r.json();
+      return j && j.klines ? j.klines : (j && j.data && j.data.klines ? j.data.klines : []);
+    };
+
+    const setTitle = (symbol, interval) => {
+      const t = symbol + ' · ' + interval;
+      document.title = t + ' - Binance Monitor';
+      el('pageTitle').textContent = t;
+      el('infoSymbol').textContent = symbol;
+      el('infoInterval').textContent = interval;
+    };
+
+    const renderIndicator = (indicator) => {
+      const kl = Array.isArray(indicator && indicator.klines) ? indicator.klines : [];
+      const candles = kl.map((k) => ({
+        time: toTime(k.t),
+        open: Number(k.o),
+        high: Number(k.h),
+        low: Number(k.l),
+        close: Number(k.c)
+      })).filter((c) => Number.isFinite(c.time) && Number.isFinite(c.open) && Number.isFinite(c.high) && Number.isFinite(c.low) && Number.isFinite(c.close));
+
+      const volumes = kl.map((k) => {
+        const t = toTime(k.t);
+        const v = Number(k.v);
+        const o = Number(k.o);
+        const c = Number(k.c);
+        const up = Number.isFinite(o) && Number.isFinite(c) ? c >= o : true;
+        return { time: t, value: Number.isFinite(v) ? v : 0, color: up ? 'rgba(16, 185, 129, 0.55)' : 'rgba(239, 68, 68, 0.55)' };
+      }).filter((d) => Number.isFinite(d.time));
+
+      state.series.candle.setData(candles);
+      state.series.vol.setData(volumes);
+
+      state.lastIndicator = { candles, volumes, raw: indicator };
+      state.vpvr.version = (candles.length ? candles[candles.length - 1].time : 0);
+      state.vpvr.cache = null;
+      scheduleVpvrDraw();
+
+      const last = candles.length ? candles[candles.length - 1] : null;
+      if (last) {
+        el('statPrice').textContent = fmtNum(last.close, 4);
+        el('statPrice').className = 'ticker-value ';
+        el('statLastTime').textContent = new Date(last.time * 1000).toLocaleString();
+      }
+
+      const rsiArr = Array.isArray(indicator && indicator.rsi14) ? indicator.rsi14 : [];
+      const mfiArr = Array.isArray(indicator && indicator.mfi14) ? indicator.mfi14 : [];
+      const rsi = rsiArr.length ? rsiArr[rsiArr.length - 1] : null;
+      const mfi = mfiArr.length ? mfiArr[mfiArr.length - 1] : null;
+      el('statRsiMfi').textContent = fmtNum(rsi, 1) + ' / ' + fmtNum(mfi, 1);
+      el('chipRsi').textContent = 'RSI ' + fmtNum(rsi, 1);
+      el('chipMfi').textContent = 'MFI ' + fmtNum(mfi, 1);
+      el('infoCount').textContent = String(kl.length);
+
+      ensureIndicatorCharts();
+      applyLayoutToggles();
+
+      if (state.series.rsi && state.charts.rsi) {
+        const data = candles.map((c, idx) => ({ time: c.time, value: Number(rsiArr[idx]) }));
+        state.series.rsi.setData(data.map((d) => (Number.isFinite(d.value) ? d : { time: d.time, value: null })));
+      }
+      if (state.series.mfi && state.charts.mfi) {
+        const data = candles.map((c, idx) => ({ time: c.time, value: Number(mfiArr[idx]) }));
+        state.series.mfi.setData(data.map((d) => (Number.isFinite(d.value) ? d : { time: d.time, value: null })));
+      }
+
+      const follow = !!(el('followLatest') && el('followLatest').checked);
+      if (follow) {
+        try { state.charts.main.timeScale().scrollToRealTime(); } catch (e) {}
+      }
+    };
+
+    const renderFsr = (indicator, spotKlines) => {
+      const showFsr = !!(el('toggleFsr') && el('toggleFsr').checked);
+      if (!showFsr) {
+        el('chipFsr').textContent = 'FSR -';
+        try { state.series.fsr.setData([]); } catch (e) {}
+        return;
+      }
+      const kl = Array.isArray(indicator && indicator.klines) ? indicator.klines : [];
+      const fMap = new Map();
+      for (let i = 0; i < kl.length; i++) {
+        const t = toTime(kl[i].t);
+        const v = Number(kl[i].v);
+        if (Number.isFinite(t) && Number.isFinite(v)) fMap.set(t, v);
+      }
+
+      const sMap = new Map();
+      const sArr = Array.isArray(spotKlines) ? spotKlines : [];
+      for (let i = 0; i < sArr.length; i++) {
+        const row = sArr[i];
+        const t = toTime(row && row[0]);
+        const v = Number(row && row[5]);
+        if (Number.isFinite(t) && Number.isFinite(v)) sMap.set(t, v);
+      }
+
+      const times = [];
+      for (const t of fMap.keys()) {
+        if (sMap.has(t)) times.push(t);
+      }
+      times.sort((a, b) => a - b);
+      const data = times.map((t) => {
+        const fv = fMap.get(t) || 0;
+        const sv = sMap.get(t) || 0;
+        const val = sv > 0 ? fv / sv : null;
+        return { time: t, value: Number.isFinite(val) ? val : null };
+      });
+      state.series.fsr.setData(data);
+
+      const last = data.length ? data[data.length - 1] : null;
+      if (last && last.value != null) el('chipFsr').textContent = 'FSR ' + fmtNum(last.value, 2);
+      else el('chipFsr').textContent = 'FSR -';
+    };
+
+    const toCccSymbol = (symbol) => {
+      let s = String(symbol || '').toUpperCase();
+      if (s.endsWith('USDT')) s = s.slice(0, -4);
+      if (s.endsWith('BUSD')) s = s.slice(0, -4);
+      if (s.endsWith('USDC')) s = s.slice(0, -4);
+      if (s.endsWith('FDUSD')) s = s.slice(0, -5);
+      return s;
+    };
+
+    const toggleNewsBody = (btn) => {
+      const body = btn && btn.previousElementSibling;
+      if (!body) return;
+      if (body.classList.contains('collapsed')) {
+        body.classList.remove('collapsed');
+        btn.textContent = '收起';
+      } else {
+        body.classList.add('collapsed');
+        btn.textContent = '展开';
+      }
+    };
+    window.__toggleNewsBody = toggleNewsBody;
+
+    const loadNews = async (symbol) => {
+      const listEl = el('newsList');
+      if (!listEl) return;
+      const fsym = toCccSymbol(symbol);
+      listEl.innerHTML = '<div class="text-muted text-sm">加载中...</div>';
+      try {
+        const url = 'https://min-api.cryptocompare.com/data/v2/news/?categories=' + encodeURIComponent(fsym);
+        const r = await fetch(url, { cache: 'no-store' });
+        const j = await r.json();
+        const rows = j && j.Data ? j.Data : (j && j.data ? j.data : []);
+        if (!Array.isArray(rows) || !rows.length) {
+          listEl.innerHTML = '<div class="text-muted text-sm">暂无相关消息</div>';
+          return;
+        }
+        const top = rows.slice(0, 25);
+        listEl.innerHTML = top.map((it) => {
+          const ts = Number(it && (it.published_on || it.publishedOn || it.published));
+          const dateText = Number.isFinite(ts) ? new Date(ts * 1000).toLocaleString() : '-';
+          const src = (it && (it.source || (it.source_info && it.source_info.name))) ? String(it.source || (it.source_info && it.source_info.name)) : 'Unknown';
+          const title = it && it.title ? String(it.title) : '-';
+          const body = it && it.body ? String(it.body) : '';
+          const link = it && it.url ? String(it.url) : '#';
+          return (
+            '<div class="news-item">' +
+              '<div class="news-meta"><span>' + dateText + '</span><span>' + src + '</span></div>' +
+              '<div class="news-title"><a href="' + link + '" target="_blank" rel="noreferrer">' + title + '</a></div>' +
+              '<div class="news-body collapsed">' + body + '</div>' +
+              '<div class="news-toggle" onclick="window.__toggleNewsBody(this)">展开</div>' +
+            '</div>'
+          );
+        }).join('');
+      } catch (e) {
+        listEl.innerHTML = '<div class="text-muted text-sm">加载失败（可能需要配置代理或 API Key）</div>';
+      }
+    };
+
+    const reloadAll = async () => {
+      const symbol = String(el('symbolInput').value || '').trim().toUpperCase();
+      const interval = String(el('intervalSelect').value || '').trim();
+      if (!symbol) return;
+      setTitle(symbol, interval);
+      setStatus('加载中', '');
+      try {
+        const indicator = await loadIndicator(symbol, interval, 300);
+        renderIndicator(indicator);
+        loadRecentMeta(symbol, interval);
+        await loadNews(symbol);
+
+        const wantFsr = !!(el('toggleFsr') && el('toggleFsr').checked);
+        if (wantFsr) {
+          try {
+            const spot = await loadSpotKlines(symbol, interval, 300);
+            state.lastSpotKlines = spot;
+            renderFsr(indicator, spot);
+          } catch (e) {
+            renderFsr(indicator, []);
+          }
+        } else {
+          renderFsr(indicator, []);
+        }
+        setStatus('已更新', 'text-success');
+        if (typeof window.setDataUpdateTimeNow === 'function') window.setDataUpdateTimeNow();
+      } catch (e) {
+        setStatus('加载失败', 'text-danger');
+      }
+    };
+
+    const startRefresh = () => {
+      if (state.timers.refresh) clearInterval(state.timers.refresh);
+      state.timers.refresh = setInterval(reloadAll, 5000);
+    };
+
+    const init = async () => {
+      const symbol = (qs('symbol') || 'BTCUSDT').toUpperCase();
+      const interval = qs('interval') || '3m';
+      el('symbolInput').value = symbol;
+      el('intervalSelect').value = interval;
+      setTitle(symbol, interval);
+
+      initCharts();
+      applyLayoutToggles();
+
+      el('applyBtn').addEventListener('click', () => {
+        const s = String(el('symbolInput').value || '').trim().toUpperCase();
+        const iv = String(el('intervalSelect').value || '').trim();
+        const next = new URL(location.href);
+        next.searchParams.set('symbol', s || 'BTCUSDT');
+        next.searchParams.set('interval', iv || '3m');
+        history.replaceState(null, '', next.toString());
+        reloadAll();
+      });
+
+      el('toggleVpvr').addEventListener('change', (e) => {
+        state.vpvr.enabled = !!e.target.checked;
+        scheduleVpvrDraw();
+      });
+      el('toggleFsr').addEventListener('change', () => { applyLayoutToggles(); reloadAll(); });
+      el('toggleRsi').addEventListener('change', () => { applyLayoutToggles(); reloadAll(); });
+      el('toggleMfi').addEventListener('change', () => { applyLayoutToggles(); reloadAll(); });
+      el('followLatest').addEventListener('change', () => {});
+
+      try {
+        const ro = new ResizeObserver(() => resizeVpvrCanvas());
+        ro.observe(el('chartMain'));
+      } catch (e) {}
+
+      await reloadAll();
+      startRefresh();
+    };
+
+    init();
+  })();
+</script>
+
+</body>
+</html>

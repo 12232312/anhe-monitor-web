@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>员工通道 - Binance Monitor</title>
+  <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <link rel="stylesheet" href="style.css?v=2.0">
+  <style>
+    /* Base Layout Styles (from login.html) */
+    body { 
+      min-height: 100vh; 
+      background: #f0f2f5; 
+    }
+    [data-theme="dark"] body {
+      background: #000;
+    }
+
+    .login-hero { min-height: calc(100vh - 24px); margin-bottom: 0; padding: 24px 0; overflow: visible; position: relative; }
+    .login-hero .home-hero-bg { left: 50%; right: auto; width: 100vw; transform: translateX(-50%); position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+    
+    /* Matrix Rain Canvas */
+    #bgCanvas { width: 100%; height: 100%; opacity: 0.15; display: block; }
+
+    .login-grid { display: grid; grid-template-columns: 1fr; gap: 18px; align-items: center; position: relative; z-index: 1; }
+    .login-panel { width: 100%; max-width: 520px; justify-self: center; display: flex; justify-content: center; }
+    
+    .login-panel-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+    .login-kicker { font-size: 0.9rem; color: var(--text-muted); }
+    .login-title { font-size: 1.6rem; font-weight: 800; letter-spacing: -0.02em; }
+    .login-subtitle { color: var(--text-muted); margin-top: 6px; line-height: 1.5; }
+    .login-meta { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 14px; }
+    .login-meta-card { border: 1px solid var(--border); background: rgba(255,255,255,0.03); border-radius: 14px; padding: 12px 14px; }
+    .login-meta-title { font-weight: 700; margin-bottom: 4px; }
+    .login-meta-text { color: var(--text-muted); font-size: 0.9rem; line-height: 1.5; }
+    
+    @media (min-width: 980px) {
+      .login-grid { grid-template-columns: 1fr 520px; gap: 32px; }
+      .login-panel { justify-self: end; }
+    }
+
+    /* Badge Styles */
+    .badge-container {
+      position: relative;
+      width: 100%;
+      max-width: 340px; /* Slightly narrower for elegance */
+      perspective: 1000px;
+      animation: swing 3.5s ease-in-out infinite alternate;
+      transform-origin: top center;
+      margin-top: 60px; /* Space for lanyard */
+    }
+
+    @keyframes swing {
+      from { transform: rotate(0.5deg) translateY(0px); }
+      to { transform: rotate(-0.5deg) translateY(2px); }
+    }
+
+    .badge-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 0;
+      box-shadow: 
+        0 4px 6px -1px rgba(0, 0, 0, 0.1), 
+        0 2px 4px -1px rgba(0, 0, 0, 0.06),
+        0 25px 35px -5px rgba(0, 0, 0, 0.15), 
+        0 10px 10px -5px rgba(0, 0, 0, 0.04);
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* The Slot */
+    .badge-slot {
+      position: absolute;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 50px;
+      height: 6px;
+      background: var(--bg-body);
+      border-radius: 3px;
+      box-shadow: inset 0 1px 2px rgba(0,0,0,0.2);
+      z-index: 10;
+    }
+
+    /* The Lanyard/Clip Visuals */
+    .lanyard-string {
+      position: absolute;
+      top: -100vh; /* Go way up */
+      left: 50%;
+      transform: translateX(-50%);
+      width: 20px;
+      height: calc(100vh + 40px); /* Reach down to clip */
+      background: repeating-linear-gradient(
+        45deg,
+        #1f2937,
+        #1f2937 10px,
+        #374151 10px,
+        #374151 20px
+      );
+      box-shadow: 2px 0 5px rgba(0,0,0,0.2);
+      z-index: -1;
+    }
+    
+    .lanyard-clip {
+      position: absolute;
+      top: -12px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 32px;
+      height: 32px;
+      background: linear-gradient(135deg, #e5e7eb 0%, #9ca3af 100%);
+      clip-path: polygon(15% 0%, 85% 0%, 100% 100%, 0% 100%);
+      z-index: 5;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+    }
+    .lanyard-ring {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 24px;
+      height: 24px;
+      border: 3px solid #6b7280;
+      border-radius: 50%;
+      z-index: 6;
+    }
+
+    /* Badge Content */
+    .badge-header {
+      background: var(--primary);
+      padding: 36px 20px 20px;
+      text-align: center;
+      color: white;
+      position: relative;
+    }
+    
+    .badge-header::after {
+      content: '';
+      position: absolute;
+      bottom: -12px;
+      left: 0;
+      right: 0;
+      height: 24px;
+      background: var(--bg-surface);
+      border-radius: 50% 50% 0 0 / 100% 100% 0 0; 
+      transform: scaleX(1.1);
+    }
+
+    .badge-photo {
+      width: 84px;
+      height: 84px;
+      background: var(--bg-surface-hover);
+      border: 4px solid var(--bg-surface);
+      border-radius: 50%;
+      margin: -42px auto 12px;
+      position: relative;
+      z-index: 2;
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    
+    .badge-photo svg {
+      width: 55%;
+      height: 55%;
+      color: var(--text-muted);
+    }
+
+    .badge-body {
+      padding: 0 24px 24px;
+      text-align: center;
+    }
+
+    .badge-title {
+      font-size: 1.25rem;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      margin-bottom: 2px;
+      color: var(--text-main);
+    }
+    
+    .badge-role {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text-muted);
+      margin-bottom: 20px;
+      display: inline-block;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 2px;
+    }
+
+    .badge-form {
+      text-align: left;
+    }
+
+    .badge-input {
+      background: var(--bg-surface-hover);
+      border: none;
+      border-bottom: 2px solid var(--border);
+      border-radius: 4px 4px 0 0;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      transition: all 0.2s;
+      font-family: monospace;
+      font-size: 0.9rem;
+    }
+    .badge-input:focus {
+      background: var(--bg-surface);
+      border-color: var(--primary);
+    }
+    
+    .badge-footer {
+      margin-top: 20px;
+      padding-top: 12px;
+      border-top: 1px dashed var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .barcode {
+      height: 20px;
+      opacity: 0.6;
+      background-image: repeating-linear-gradient(
+        90deg,
+        var(--text-main) 0px,
+        var(--text-main) 2px,
+        transparent 2px,
+        transparent 4px,
+        var(--text-main) 5px
+      );
+      width: 80px;
+    }
+    
+    .badge-id {
+      font-family: monospace;
+      font-size: 0.7rem;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+  
+  <div class="container">
+    <div class="home-hero login-hero">
+      <div class="home-hero-bg">
+        <canvas id="bgCanvas"></canvas>
+      </div>
+
+      <div class="login-grid">
+        <!-- Left Content -->
+        <div class="home-hero-content">
+          <div class="home-hero-badge">
+            <span class="news-icon">●</span>
+            <span id="heroBadge">内部通道 · 员工授权访问</span>
+          </div>
+
+          <h1 class="home-hero-title">Employee<br>Access Portal</h1>
+          <p class="home-hero-subtitle">
+            请出示您的数字身份凭证。此区域仅限授权人员进入，所有操作将被记录并审计。
+          </p>
+
+          <div class="login-meta">
+            <div class="login-meta-card">
+              <div class="login-meta-title">系统状态</div>
+              <div class="login-meta-text">安全网关已激活，正在进行实时流量监控与威胁阻断。</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Badge Panel -->
+        <div class="login-panel">
+          <div class="badge-container">
+            <!-- Lanyard Visuals -->
+            <div class="lanyard-string"></div>
+            <div class="lanyard-clip"></div>
+            <div class="lanyard-ring"></div>
+
+            <div class="badge-card">
+              <!-- Hole Punch -->
+              <div class="badge-slot"></div>
+
+              <div class="badge-header">
+                <div style="font-weight:700; opacity:0.95; letter-spacing:0.05em;">BINANCE MONITOR</div>
+                <div style="font-size:0.6rem; opacity:0.8; letter-spacing:0.1em; margin-top:4px;">SECURITY CLEARANCE</div>
+              </div>
+
+              <div class="badge-body">
+                <div class="badge-photo">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                  </svg>
+                </div>
+
+                <div class="badge-title">Employee Login</div>
+                <div class="badge-role">Level 4 Access</div>
+
+                <div class="badge-form">
+                  <div class="form-group mb-2">
+                    <input id="username" type="text" class="form-input badge-input" placeholder="OPERATOR ID" value="admin">
+                  </div>
+                  <div class="form-group mb-4">
+                    <input id="password" type="password" class="form-input badge-input" placeholder="ACCESS CODE" value="admin">
+                  </div>
+                  
+                  <button id="loginBtn" class="btn primary w-full" style="border-radius:99px; font-weight:700; letter-spacing:0.05em; text-transform:uppercase; height:42px;">
+                    Authenticate
+                  </button>
+                  
+                  <div id="msg" class="text-xs text-center mt-2 text-danger" style="min-height:1.2em;"></div>
+                </div>
+
+                <div class="badge-footer">
+                  <div class="barcode"></div>
+                  <div class="badge-id">REF: 884-291</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="common.js"></script>
+  <script>
+  (() => {
+    // Theme Init
+    window.initTheme && window.initTheme();
+
+    // Login Logic
+    const qs = new URLSearchParams(window.location.search || '');
+    const nextRaw = String(qs.get('next') || '/home.html');
+    const next = (nextRaw === '/' || !nextRaw.startsWith('/')) ? '/home.html' : nextRaw;
+    
+    const msgEl = document.getElementById('msg');
+    const userEl = document.getElementById('username');
+    const pwEl = document.getElementById('password');
+    const btn = document.getElementById('loginBtn');
+
+    const setMsg = (text) => {
+      if (msgEl) msgEl.textContent = text || '';
+    };
+
+    const login = async () => {
+      if (!btn || !pwEl || !userEl) return;
+      btn.disabled = true;
+      btn.textContent = 'Verifying...';
+      setMsg('');
+      try {
+        const r = await fetch('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: String(userEl.value || ''), password: String(pwEl.value || '') })
+        });
+        const j = await r.json().catch(() => null);
+        if (!r.ok || !(j && j.ok)) {
+          btn.disabled = false;
+          btn.textContent = 'Authenticate';
+          setMsg('Access Denied');
+          return;
+        }
+        window.location.href = next;
+      } catch (e) {
+        btn.disabled = false;
+        btn.textContent = 'Authenticate';
+        setMsg('Connection Error');
+      }
+    };
+
+    if (btn) btn.addEventListener('click', login);
+    if (pwEl) pwEl.addEventListener('keyup', (e) => { if (e.key === 'Enter') login(); });
+    if (userEl) userEl.addEventListener('keyup', (e) => { if (e.key === 'Enter') login(); });
+
+    // Matrix Rain Effect for Background
+    const canvas = document.getElementById('bgCanvas');
+    if (canvas) {
+      const ctx = canvas.getContext('2d');
+      let width, height;
+      
+      const resize = () => {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        width = canvas.width = rect.width;
+        height = canvas.height = rect.height;
+      };
+      window.addEventListener('resize', resize);
+      resize();
+
+      const columns = Math.floor(width / 20);
+      const drops = Array(columns).fill(1);
+
+      const draw = () => {
+        ctx.fillStyle = getTheme() === 'light' ? 'rgba(240, 242, 245, 0.1)' : 'rgba(0, 0, 0, 0.05)';
+        ctx.fillRect(0, 0, width, height);
+        
+        ctx.fillStyle = getTheme() === 'light' ? '#3b82f6' : '#10b981'; // Blue for light, Green for dark
+        ctx.font = '12px monospace';
+
+        for (let i = 0; i < drops.length; i++) {
+          const text = String.fromCharCode(0x30A0 + Math.random() * 96);
+          ctx.fillText(text, i * 20, drops[i] * 20);
+          
+          if (drops[i] * 20 > height && Math.random() > 0.975) {
+            drops[i] = 0;
+          }
+          drops[i]++;
+        }
+      };
+      setInterval(draw, 50);
+    }
+  })();
+  </script>
+</body>
+</html>

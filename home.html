@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>首页 - Binance Monitor</title>
+<link rel="icon" type="image/x-icon" href="favicon.ico">
+<link rel="stylesheet" href="style.css?v=2.0">
+</head>
+<body>
+
+<div class="container">
+  <nav class="navbar">
+    <div class="navbar-left">
+      <div class="brand">Sanhe Monitor (内测版|Q群：1072405130)</div>
+      <div class="status-badge">
+        <span>API: <span id="apiStatus" class="text-success">检测中</span></span>
+        <span style="border-left: 1px solid var(--border); padding-left: 8px;">更新: <span id="dataUpdateTime">-</span></span>
+      </div>
+    </div>
+    <div class="nav-links">
+      <a href="home.html" class="nav-link active">首页</a>
+      <a href="index.html" class="nav-link">监控</a>
+      <a href="recommend.html" class="nav-link">推荐</a>
+      <a href="trinity.html" class="nav-link">三和</a>
+      <a href="tianhe.html" class="nav-link">天和</a>
+      <a href="filter.html" class="nav-link">过滤</a>
+      <a href="history.html" class="nav-link">历史</a>
+      <a href="logs.html" class="nav-link">日志</a>
+      <a href="trades.html" class="nav-link">成交</a>
+      <a href="settings.html" class="nav-link">账户</a>
+    </div>
+  </nav>
+
+  <!-- New Hero Section -->
+  <div class="home-hero">
+    <div class="home-hero-bg">
+      <canvas id="btcAreaCanvas" style="width:100%; height:100%; opacity:0.3;"></canvas>
+    </div>
+    
+    <div class="home-hero-content">
+      <div class="home-hero-badge">
+        <span class="news-icon">●</span>
+        <span id="newsContent">载入消息面...</span>
+      </div>
+      
+      <h1 class="home-hero-title">保持冷静<br>专注真实数据</h1>
+      <p class="home-hero-subtitle">
+        不要追逐情绪化波动。本系统只做客观监控与提醒，任何下单行为都应建立在清晰的交易计划、止损方案与资金管理之上。
+      </p>
+      
+      <div class="flex gap-4">
+        <a href="index.html" class="btn primary">前往实时监控</a>
+        <a href="recommend.html" class="btn">查看机会推荐</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Feature Grid -->
+  <div class="feature-grid">
+    <!-- Monitor -->
+    <a href="index.html" class="feature-card">
+      <div class="feature-icon">
+        <svg width="24" height="24" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" /></svg>
+      </div>
+      <div class="feature-title">实时监控</div>
+      <div class="feature-desc">全市场 RSI/MFI 实时扫描，捕捉超买超卖信号与异常波动。</div>
+      <div class="feature-link">
+        立即查看
+        <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3" /></svg>
+      </div>
+    </a>
+
+    <!-- Recommend -->
+    <a href="recommend.html" class="feature-card">
+      <div class="feature-icon">
+        <svg width="24" height="24" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" /></svg>
+      </div>
+      <div class="feature-title">机会推荐</div>
+      <div class="feature-desc">基于多维度指标聚合分析，智能筛选高概率交易机会。</div>
+      <div class="feature-link">
+        查看信号
+        <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3" /></svg>
+      </div>
+    </a>
+
+    <!-- Trinity -->
+    <a href="trinity.html" class="feature-card">
+      <div class="feature-icon">
+        <svg width="24" height="24" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>
+      </div>
+      <div class="feature-title">神之三和</div>
+      <div class="feature-desc">独特的趋势跟踪与反转结合策略，探索市场深层规律。</div>
+      <div class="feature-link">
+        探索策略
+        <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3" /></svg>
+      </div>
+    </a>
+
+    <!-- Filter -->
+    <a href="filter.html" class="feature-card">
+      <div class="feature-icon">
+        <svg width="24" height="24" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" /></svg>
+      </div>
+      <div class="feature-title">高级过滤</div>
+      <div class="feature-desc">自定义筛选参数，RSI/MFI 阈值设定，寻找特定形态。</div>
+      <div class="feature-link">
+        开始筛选
+        <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3" /></svg>
+      </div>
+    </a>
+  </div>
+
+  <!-- Manifesto Section -->
+  <div class="manifesto-grid">
+    <div>
+      <h2 class="manifesto-title">回归本心</h2>
+      <p class="manifesto-text">
+        行情与信号只是工具。在下单前，请先回答：我在哪个周期交易？允许承受多大回撤？计划持仓多久？问题清晰之前，不建议操作。
+      </p>
+    </div>
+    <div>
+      <h2 class="manifesto-title">数据视角</h2>
+      <p class="manifesto-text">
+        每一次放量与突破，都应结合更大的周期与整体仓位。不要孤立看待一根 K 线或一条消息。让规则代替直觉，把情绪交给波动。
+      </p>
+    </div>
+  </div>
+
+  <!-- Risk Footer -->
+  <div class="card risk-card mb-6">
+    <div class="risk-title">风险提示</div>
+    <div class="risk-text">
+      合约与杠杆产品风险极高，可能导致本金快速亏损。请严格执行止损，本系统输出仅供参考，不构成投资建议。
+    </div>
+  </div>
+
+</div>
+
+<script src="common.js"></script>
+<script>
+var heroNewsItems = [
+  '市场充满噪音，请先想清楚自己要什么再下单。',
+  '控制仓位与风险敞口，比抓住每一次机会更重要。',
+  '任何指标与信号都可能失效，请事先接受这一点。',
+  '盈利来自长期执行而非单次预测，勿孤注一掷。',
+  '谨慎对待短期利好与利空，避免情绪化追涨杀跌。'
+];
+
+var btcAreaFallback = [
+  41000, 41250, 40800, 41500, 42000,
+  41700, 42200, 43000, 42800, 43500,
+  43200, 43800
+];
+
+var btcAreaTimer = null;
+
+function drawBtcArea(values) {
+  var canvas = document.getElementById('btcAreaCanvas');
+  var container = canvas.parentElement;
+  if (!canvas || !container) return;
+  
+  // Responsive resize
+  var rect = container.getBoundingClientRect();
+  var width = rect.width;
+  var height = rect.height;
+  var dpr = window.devicePixelRatio || 1;
+  
+  canvas.width = width * dpr;
+  canvas.height = height * dpr;
+  
+  var ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+  
+  var series = values && values.length ? values : btcAreaFallback;
+  if (!series || series.length < 2) return;
+  
+  var min = Math.min.apply(null, series);
+  var max = Math.max.apply(null, series);
+  var pad = (max - min) * 0.1;
+  min -= pad;
+  max += pad;
+  
+  var n = series.length;
+  var stepX = width / (n - 1);
+  
+  // Map value to Y. 
+  var toY = function (v) {
+    if (max === min) return height * 0.5;
+    var normalized = (v - min) / (max - min); 
+    // Fill most of the height but leave some padding
+    return height - (normalized * height); 
+  };
+  
+  // Fill Path
+  ctx.beginPath();
+  ctx.moveTo(0, height);
+  for (var i = 0; i < n; i++) {
+    var x = i * stepX;
+    var y = toY(series[i]);
+    ctx.lineTo(x, y);
+  }
+  ctx.lineTo(width, height);
+  ctx.closePath();
+  
+  // Create gradient
+  var gradient = ctx.createLinearGradient(0, 0, 0, height);
+  gradient.addColorStop(0, 'rgba(59, 130, 246, 0.15)');
+  gradient.addColorStop(1, 'rgba(59, 130, 246, 0.0)');
+  ctx.fillStyle = gradient;
+  ctx.fill();
+  
+  // Stroke Line
+  ctx.beginPath();
+  for (var j = 0; j < n; j++) {
+    var xx = j * stepX;
+    var yy = toY(series[j]);
+    if (j === 0) ctx.moveTo(xx, yy);
+    else ctx.lineTo(xx, yy);
+  }
+  ctx.strokeStyle = 'rgba(96, 165, 250, 0.4)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+}
+
+function fetchBtcHistoryAndDraw() {
+  var url = 'https://min-api.cryptocompare.com/data/v2/histominute?fsym=BTC&tsym=USDT&limit=60';
+  try {
+    fetch(url)
+      .then(function (res) {
+        if (!res || !res.ok) return null;
+        return res.json();
+      })
+      .then(function (json) {
+        if (!json) {
+          drawBtcArea();
+          return;
+        }
+        var root = json && json.Data;
+        var rows = root && root.Data;
+        if (!rows || !rows.length) {
+          drawBtcArea();
+          return;
+        }
+        var values = [];
+        for (var i = 0; i < rows.length; i++) {
+          var row = rows[i];
+          var c = row && typeof row.close === 'number' ? row.close : parseFloat(row && row.close);
+          if (!isNaN(c)) values.push(c);
+        }
+        if (values.length < 2) {
+          drawBtcArea();
+          return;
+        }
+        drawBtcArea(values);
+      })
+      .catch(function () {
+        drawBtcArea();
+      });
+  } catch (e) {
+    drawBtcArea();
+  }
+}
+
+function initBtcAreaRealtime() {
+  fetchBtcHistoryAndDraw();
+  if (btcAreaTimer) clearInterval(btcAreaTimer);
+  btcAreaTimer = setInterval(fetchBtcHistoryAndDraw, 60000);
+  
+  window.addEventListener('resize', function() {
+    drawBtcArea(btcAreaFallback); // Temporary redraw
+    fetchBtcHistoryAndDraw(); 
+  });
+}
+
+function initHeroNews() {
+  var el = document.getElementById('newsContent');
+  if (!el || !heroNewsItems.length) return;
+  var idx = 0;
+  el.textContent = heroNewsItems[0];
+  setInterval(function () {
+    idx = (idx + 1) % heroNewsItems.length;
+    el.classList.add('opacity-0');
+    setTimeout(function() {
+      el.textContent = heroNewsItems[idx];
+      el.classList.remove('opacity-0');
+    }, 300);
+  }, 5000);
+}
+
+function init() {
+  initHeroNews();
+  initBtcAreaRealtime();
+}
+
+init();
+</script>
+</body>
+</html>
